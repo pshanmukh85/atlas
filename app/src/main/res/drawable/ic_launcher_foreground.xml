@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Meridian Compass Ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F4F0E8"
+        android:strokeWidth="1.8"
+        android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z" />
+    <!-- Subtle Inner Orbit -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#55F4F0E8"
+        android:strokeWidth="1.0"
+        android:pathData="M54,32 A22,22 0 1,1 53.99,32 Z" />
+    <!-- Cardinal Ticks (N, E, S, W) -->
+    <path
+        android:strokeColor="#C2A878"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M54,19 L54,26 M54,82 L54,89 M19,54 L26,54 M82,54 L89,54" />
+    <!-- Sculptural A Apex -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F4F0E8"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M39,71 L54,34 L69,71" />
+    <!-- Horizon Crossbar -->
+    <path
+        android:strokeColor="#66F4F0E8"
+        android:strokeWidth="1.2"
+        android:pathData="M43,60 L65,60" />
+    <!-- Champagne Bronze Keystone Diamond -->
+    <path
+        android:fillColor="#C2A878"
+        android:pathData="M54,53 L59.5,59.5 L54,66 L48.5,59.5 Z" />
+</vector>

@@ -1,0 +1,3740 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="alabaster">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#F6F4EF" />
+<title>Atlas — Universal File Atelier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+<style>
+:root {
+  --bg-primary: #F6F4EF;
+  --bg-surface: #ECE9E1;
+  --bg-elevated: #FAF8F4;
+  --border-hairline: #D8D3C8;
+  --text-primary: #161614;
+  --text-secondary: #6E6A63;
+  --accent: #9A7B4F;
+  --accent-rgb: 154, 123, 79;
+  --accent-contrast: #FAF8F4;
+  --danger: #9B3A32;
+  --success: #3E6B48;
+  --shadow-soft: 0 12px 32px rgba(22, 22, 20, 0.08);
+  --shadow-dock: 0 14px 36px rgba(22, 22, 20, 0.14);
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-arch: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="obsidian"] {
+  --bg-primary: #111110;
+  --bg-surface: #1A1A18;
+  --bg-elevated: #21211E;
+  --border-hairline: #2C2C28;
+  --text-primary: #F2EFE9;
+  --text-secondary: #98938A;
+  --accent: #C2A878;
+  --accent-rgb: 194, 168, 120;
+  --accent-contrast: #111110;
+  --danger: #D86A60;
+  --success: #6FA87A;
+  --shadow-soft: 0 14px 36px rgba(0, 0, 0, 0.42);
+  --shadow-dock: 0 18px 42px rgba(0, 0, 0, 0.6);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+input, textarea, select {
+  user-select: text;
+  font-family: inherit;
+  color: inherit;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.serif {
+  font-family: var(--font-serif);
+}
+
+/* Ambient 60fps Astrolabe Canvas */
+#ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.72;
+}
+
+/* Celebration Particle Canvas */
+#confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 95;
+}
+
+/* Radial Theme Wipe Overlay */
+#theme-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  pointer-events: none;
+  opacity: 0;
+  clip-path: circle(0px at 90% 4%);
+  transition: clip-path 0.56s var(--ease-arch), opacity 0.24s ease;
+}
+
+/* App Shell */
+#app-shell {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Top Architectural Bar */
+.top-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: color-mix(in srgb, var(--bg-primary) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 20;
+}
+
+.brand-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: none;
+  border: none;
+  padding: 2px 4px 2px 0;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.brand-btn:active { transform: scale(0.96); }
+
+.brand-wordmark {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  letter-spacing: 0.14em;
+  line-height: 1;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  transition: all 0.35s var(--ease-arch);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.55);
+  animation: pulseDot 2.4s infinite;
+}
+
+@keyframes pulseDot {
+  0% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(var(--accent-rgb), 0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0); }
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.2s var(--spring), border-color 0.2s ease, background 0.2s ease;
+  position: relative;
+}
+
+.icon-btn:active { transform: scale(0.9); }
+.icon-btn.active { border-color: var(--accent); color: var(--accent); }
+
+.badge-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Main Scroll Canvas */
+.workspace-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 16px 116px;
+  scroll-behavior: smooth;
+}
+
+.workspace-scroll::-webkit-scrollbar { width: 0; height: 0; }
+
+/* Contextual Atelier Tip Bar */
+.tip-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+  font-size: 12px;
+  color: var(--text-secondary);
+  transition: all 0.3s var(--ease-arch);
+}
+
+.tip-bar strong { color: var(--text-primary); font-weight: 500; }
+
+.tip-close {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 15px;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+/* Drop Monolith */
+.monolith {
+  position: relative;
+  border: 1px solid var(--border-hairline);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  padding: 20px 16px 16px;
+  text-align: center;
+  overflow: hidden;
+  transition: border-color 0.28s ease, transform 0.24s var(--ease-arch), padding 0.35s var(--ease-arch);
+  margin-bottom: 14px;
+}
+
+.monolith.compact {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 12px;
+}
+
+.monolith.dragover {
+  border-color: var(--accent);
+  transform: scale(0.99);
+}
+
+.corner-mark {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  opacity: 0.72;
+  pointer-events: none;
+  line-height: 1;
+}
+.cm-tl { top: 8px; left: 10px; }
+.cm-tr { top: 8px; right: 10px; }
+.cm-bl { bottom: 8px; left: 10px; }
+.cm-br { bottom: 8px; right: 10px; }
+
+.orb-stage {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  margin: 0 auto 8px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.orb-stage:active { cursor: grabbing; }
+
+#orb-canvas {
+  width: 148px;
+  height: 148px;
+  display: block;
+}
+
+.orb-telemetry {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--bg-primary) 85%, transparent);
+  border: 1px solid var(--border-hairline);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.monolith-title {
+  font-family: var(--font-serif);
+  font-size: 27px;
+  line-height: 1.08;
+  margin: 4px 0 4px;
+  letter-spacing: 0.01em;
+}
+
+.monolith-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0 0 14px;
+}
+
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--text-primary);
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: transform 0.2s var(--spring), background 0.2s ease, opacity 0.2s ease;
+}
+
+.primary-btn:active { transform: scale(0.95); }
+.primary-btn:disabled { opacity: 0.45; pointer-events: none; }
+
+.accent-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.2s var(--spring), border-color 0.2s ease;
+}
+
+.ghost-btn:active { transform: scale(0.95); }
+.ghost-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.samples-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.sample-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: all 0.2s var(--spring);
+}
+
+.sample-pill:active { transform: scale(0.92); border-color: var(--accent); color: var(--accent); }
+
+/* Section Headers */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 14px 2px 8px;
+}
+
+.section-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.section-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+}
+
+/* Swipeable File Queue */
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.swipe-wrap {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.swipe-bg-left, .swipe-bg-right {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.swipe-bg-left {
+  justify-content: flex-end;
+  background: var(--danger);
+  color: #fff;
+}
+
+.swipe-bg-right {
+  justify-content: flex-start;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.file-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  transition: transform 0.26s var(--ease-arch);
+  touch-action: pan-y;
+}
+
+.file-card.selected {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.file-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+
+.file-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.file-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-name {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-sub {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.file-remove {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Mode Panel Card */
+.panel {
+  border: 1px solid var(--border-hairline);
+  border-radius: 18px;
+  background: var(--bg-elevated);
+  padding: 16px;
+  margin-bottom: 14px;
+  animation: panelEnter 0.34s var(--ease-arch);
+}
+
+@keyframes panelEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.panel-title {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  margin: 0 0 4px;
+  line-height: 1.1;
+}
+
+.panel-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0 0 14px;
+}
+
+/* Segmented Tabs */
+.seg-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  margin-bottom: 14px;
+}
+
+.seg-btn {
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.24s var(--ease-arch);
+}
+
+.seg-btn.active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* Format Selector Trigger */
+.format-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+.format-explainer {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px dashed var(--border-hairline);
+  margin-bottom: 14px;
+}
+
+/* Inputs & Controls */
+.field-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.field-group {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.input-box, .select-box {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.input-box:focus, .select-box:focus {
+  border-color: var(--accent);
+}
+
+/* Mechanical Vernier Ruler Slider */
+.vernier-wrap {
+  position: relative;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  padding: 12px 12px 10px;
+  margin-bottom: 12px;
+  touch-action: none;
+  cursor: ew-resize;
+  overflow: hidden;
+}
+
+.vernier-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.vernier-val {
+  font-family: var(--font-serif);
+  font-size: 32px;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.vernier-track {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.v-tick {
+  width: 1px;
+  height: 12px;
+  background: var(--border-hairline);
+  transition: background 0.12s ease, height 0.12s ease;
+}
+.v-tick.major { height: 22px; background: var(--text-secondary); }
+.v-tick.lit { background: var(--accent); }
+
+.vernier-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.6);
+  pointer-events: none;
+  transition: left 0.06s linear;
+}
+
+/* Binary Search Convergence Visualizer */
+.converge-box {
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  display: none;
+}
+
+.converge-box.show { display: block; }
+
+.converge-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 46px;
+  margin-top: 8px;
+}
+
+.c-bar {
+  flex: 1;
+  border-radius: 4px 4px 1px 1px;
+  background: rgba(var(--accent-rgb), 0.28);
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  transition: height 0.25s var(--spring), background 0.25s ease;
+}
+
+.c-bar.best { background: var(--accent); }
+
+/* Hairline Progress Line */
+.progress-rail {
+  height: 3px;
+  width: 100%;
+  background: var(--border-hairline);
+  border-radius: 99px;
+  overflow: hidden;
+  margin: 10px 0 6px;
+  display: none;
+}
+
+.progress-rail.show { display: block; }
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.22s var(--ease-arch);
+}
+
+/* Result & Before/After Loupe Card */
+.result-card {
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg-elevated) 94%, rgba(var(--accent-rgb), 0.08));
+  padding: 14px;
+  margin-top: 12px;
+  animation: panelEnter 0.36s var(--spring);
+}
+
+.delta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.delta-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent);
+}
+
+.loupe-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  margin: 10px 0 12px;
+  background: var(--bg-surface);
+  touch-action: none;
+}
+
+.loupe-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.loupe-after-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: inset(0 0 0 50%);
+}
+
+.loupe-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: var(--accent);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.loupe-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bg-primary);
+  border: 1.5px solid var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: var(--accent);
+  box-shadow: var(--shadow-soft);
+}
+
+.loupe-tag {
+  position: absolute;
+  top: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(17, 17, 16, 0.72);
+  color: #F2EFE9;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Color Swatches */
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.swatch-item {
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+
+.swatch-color { height: 34px; width: 100%; }
+.swatch-hex {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-align: center;
+  padding: 4px 2px;
+  color: var(--text-secondary);
+}
+
+/* Inspector Table */
+.spec-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.spec-cell {
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.spec-k {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+}
+
+.spec-v {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  margin-top: 3px;
+  word-break: break-all;
+}
+
+/* Floating Spring-Physics Bottom Dock */
+.dock-shell {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 508px;
+  z-index: 40;
+}
+
+.dock {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: color-mix(in srgb, var(--bg-elevated) 90%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-dock);
+}
+
+.dock-pill {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 6);
+  border-radius: 999px;
+  background: var(--text-primary);
+  transition: transform 0.42s var(--spring);
+  z-index: 1;
+}
+
+.dock-btn {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+
+.dock-btn.active {
+  color: var(--bg-primary);
+}
+
+.dock-btn span {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+/* Bottom Sheet Overlay */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(14, 14, 12, 0.48);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s ease;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 540px;
+  max-height: 82vh;
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-hairline);
+  border-radius: 24px 24px 0 0;
+  padding: 10px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  transform: translateY(100%);
+  transition: transform 0.38s var(--ease-arch);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sheet-backdrop.open .sheet {
+  transform: translateY(0);
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border-hairline);
+  margin: 0 auto 12px;
+  flex-shrink: 0;
+}
+
+.sheet-body {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.format-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fmt-chip {
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s var(--spring);
+}
+
+.fmt-chip.selected {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+
+.fmt-ext {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fmt-cat {
+  font-size: 9.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* Choreographed Opening Splash Screen */
+#splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  clip-path: inset(0 0 0 0);
+  transition: opacity 0.55s var(--ease-arch), clip-path 0.62s var(--ease-arch), transform 0.62s var(--ease-arch);
+}
+
+#splash-screen.done {
+  opacity: 0;
+  clip-path: inset(48% 0 48% 0);
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+.splash-stroke {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+}
+
+#splash-screen.playing .sp-ring { animation: drawPath 0.75s var(--ease-arch) 0.08s forwards; }
+#splash-screen.playing .sp-orb1 { animation: drawPath 0.72s var(--ease-arch) 0.34s forwards; }
+#splash-screen.playing .sp-orb2 { animation: drawPath 0.72s var(--ease-arch) 0.48s forwards; }
+#splash-screen.playing .sp-apex { animation: drawPath 0.65s var(--ease-arch) 0.72s forwards; }
+
+.sp-keystone {
+  opacity: 0;
+  transform-origin: 50px 56px;
+  transform: scale(0.3);
+}
+#splash-screen.playing .sp-keystone { animation: keystonePop 0.55s var(--spring) 1.05s forwards; }
+
+.sp-wave {
+  opacity: 0;
+  transform-origin: 50px 50px;
+}
+#splash-screen.playing .sp-wave { animation: waveExpand 0.85s var(--ease-arch) 1.1s forwards; }
+
+.splash-title {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  letter-spacing: 0.5em;
+  margin-top: 16px;
+  opacity: 0;
+  transform: translateY(8px);
+}
+#splash-screen.playing .splash-title { animation: titleReveal 0.75s var(--ease-arch) 1.2s forwards; }
+
+.splash-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  opacity: 0;
+}
+#splash-screen.playing .splash-sub { animation: fadeUp 0.5s var(--ease-arch) 1.45s forwards; }
+
+.splash-bar-wrap {
+  width: 170px;
+  margin-top: 24px;
+  text-align: center;
+}
+
+.splash-rail {
+  height: 2px;
+  width: 100%;
+  background: var(--border-hairline);
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.splash-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+}
+
+.splash-pct {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  margin-top: 7px;
+}
+
+.splash-skip {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: 16px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+@keyframes drawPath { to { stroke-dashoffset: 0; } }
+@keyframes keystonePop {
+  0% { opacity: 0; transform: scale(0.3); }
+  70% { opacity: 1; transform: scale(1.18); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes waveExpand {
+  0% { opacity: 0.75; transform: scale(0.55); }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+@keyframes titleReveal {
+  0% { opacity: 0; letter-spacing: 0.5em; transform: translateY(8px); }
+  100% { opacity: 1; letter-spacing: 0.24em; transform: translateY(0); }
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Interactive Atelier Guide Modal */
+.guide-card {
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+/* Toast Notification */
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 16px);
+  z-index: 85;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--shadow-dock);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s var(--spring);
+  max-width: calc(100% - 32px);
+}
+
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.toast-action {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+}
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="ambient-canvas"></canvas>
+<canvas id="confetti-canvas"></canvas>
+<div id="theme-wipe"></div>
+
+<!-- Choreographed Opening Animation -->
+<div id="splash-screen">
+  <button class="splash-skip" id="splash-skip-btn">Skip</button>
+  <svg width="118" height="118" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+    <circle class="sp-wave" cx="50" cy="50" r="38" stroke="var(--accent)" stroke-width="1" />
+    <circle class="splash-stroke sp-ring" cx="50" cy="50" r="38" stroke="var(--text-primary)" stroke-width="1.4" />
+    <ellipse class="splash-stroke sp-orb1" cx="50" cy="50" rx="36" ry="15" transform="rotate(-28 50 50)" stroke="var(--accent)" stroke-width="0.9" stroke-opacity="0.7" />
+    <ellipse class="splash-stroke sp-orb2" cx="50" cy="50" rx="36" ry="15" transform="rotate(28 50 50)" stroke="var(--text-secondary)" stroke-width="0.8" stroke-opacity="0.55" />
+    <path stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" d="M50 7v7M50 86v7M7 50h7M86 50h7" />
+    <path class="splash-stroke sp-apex" d="M33 70L50 26L67 70" stroke="var(--text-primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+    <line x1="39" y1="57" x2="61" y2="57" stroke="var(--border-hairline)" stroke-width="1.2" />
+    <polygon class="sp-keystone" points="50,49 56,56 50,63 44,56" fill="var(--accent)" />
+  </svg>
+  <div class="splash-title">ATLAS</div>
+  <div class="splash-sub">Universal File Atelier</div>
+  <div class="splash-bar-wrap">
+    <div class="splash-rail"><div class="splash-fill" id="splash-fill"></div></div>
+    <div class="splash-pct" id="splash-pct">00% · CALIBRATING ENGINE</div>
+  </div>
+</div>
+
+<!-- Main App Shell -->
+<div id="app-shell">
+  <header class="top-bar">
+    <button class="brand-btn" id="replay-intro-btn" title="Tap to replay Atlas opening">
+      <svg width="28" height="28" viewBox="0 0 100 100" fill="none">
+        <circle cx="50" cy="50" r="40" stroke="var(--text-primary)" stroke-width="2.4" />
+        <path stroke="var(--accent)" stroke-width="3" stroke-linecap="round" d="M50 4v10M50 86v10M4 50h10M86 50h10" />
+        <path d="M32 72L50 25L68 72" stroke="var(--text-primary)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+        <polygon points="50,49 57,57 50,65 43,57" fill="var(--accent)" />
+      </svg>
+      <span class="brand-wordmark">ATLAS</span>
+    </button>
+
+    <div class="status-pill" id="status-pill">
+      <span class="status-dot"></span>
+      <span id="status-text">Local Engine</span>
+    </div>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="sound-btn" title="Toggle tactile clicks" aria-label="Toggle sound">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+      </button>
+      <button class="icon-btn" id="guide-btn" title="Atelier Guide" aria-label="Guide">
+        <span class="mono" style="font-size:13px;font-weight:600;">?</span>
+      </button>
+      <button class="icon-btn" id="history-btn" title="Recent Exports" aria-label="Exports">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="badge-count" id="history-badge">0</span>
+      </button>
+      <button class="icon-btn" id="theme-btn" title="Switch Alabaster / Obsidian" aria-label="Theme">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace-scroll" id="workspace-scroll">
+    <input type="file" id="file-input" multiple class="hidden" />
+
+    <!-- Contextual Mode Tip -->
+    <div class="tip-bar" id="tip-bar">
+      <div id="tip-text"><strong>Convert Atelier:</strong> Add any file or tap a sample below, pick your target format, and export locally.</div>
+      <button class="tip-close" id="tip-close" aria-label="Dismiss tip">&times;</button>
+    </div>
+
+    <!-- Sculptural Drop Monolith with Spin-Interactive 3D Astrolabe Orb -->
+    <section class="monolith" id="drop-monolith">
+      <span class="corner-mark cm-tl">+</span>
+      <span class="corner-mark cm-tr">+</span>
+      <span class="corner-mark cm-bl">+</span>
+      <span class="corner-mark cm-br">+</span>
+
+      <div id="monolith-full">
+        <div class="orb-stage" id="orb-stage">
+          <canvas id="orb-canvas" width="296" height="296"></canvas>
+          <div class="orb-telemetry" id="orb-telemetry">FLICK ORB · ω 0.4</div>
+        </div>
+        <h1 class="monolith-title">Drop files into Atlas</h1>
+        <p class="monolith-sub">100% on-device conversion, exact-size compression &amp; studio utilities.</p>
+        <button class="primary-btn" id="pick-files-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Choose Files from Phone
+        </button>
+
+        <div class="samples-row">
+          <button class="sample-pill" data-sample="image">+ Sample PNG</button>
+          <button class="sample-pill" data-sample="json">+ Sample JSON</button>
+          <button class="sample-pill" data-sample="pdf">+ Sample PDF</button>
+          <button class="sample-pill" data-sample="audio">+ Sample WAV</button>
+        </div>
+      </div>
+
+      <div id="monolith-compact" class="hidden" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div>
+          <div style="font-weight:600;font-size:13px;" id="compact-summary">1 file staged</div>
+          <div class="mono" style="font-size:10.5px;color:var(--text-secondary);">Swipe cards left to remove · right to inspect</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="ghost-btn" id="add-more-btn">+ Add</button>
+          <button class="ghost-btn" id="clear-queue-btn">Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- File Queue -->
+    <div id="queue-section" class="hidden">
+      <div class="section-head">
+        <span class="section-label">Staged Queue</span>
+        <span class="section-meta" id="queue-meta">0 KB</span>
+      </div>
+      <div class="queue-list" id="queue-list"></div>
+    </div>
+
+    <!-- MODE 1: UNIVERSAL CONVERTER -->
+    <section class="panel" id="mode-convert">
+      <h2 class="panel-title">Universal Converter</h2>
+      <p class="panel-desc">Transform images, documents, data schemas, audio, and archives with zero cloud uploads.</p>
+
+      <button class="format-trigger" id="open-format-sheet">
+        <div style="text-align:left;">
+          <div class="field-label">Target Output Format</div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:2px;">
+            <span class="mono" style="font-size:17px;font-weight:600;color:var(--accent);" id="selected-fmt-label">WEBP</span>
+            <span style="font-size:12px;color:var(--text-secondary);" id="selected-fmt-cat">Modern Image</span>
+          </div>
+        </div>
+        <span class="ghost-btn" style="pointer-events:none;">Change &darr;</span>
+      </button>
+
+      <div class="format-explainer" id="format-explainer">
+        <strong>WEBP:</strong> High-efficiency modern image format with 25–35% smaller files than PNG/JPG while preserving sharpness.
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label" for="conv-quality">Render Quality (<span class="mono" id="conv-q-val">90%</span>)</label>
+          <input type="range" id="conv-quality" min="30" max="100" value="90" style="width:100%;accent-color:var(--accent);" />
+        </div>
+      </div>
+
+      <div class="progress-rail" id="conv-progress"><div class="progress-fill" id="conv-progress-fill"></div></div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="primary-btn accent-btn" id="run-convert-btn" style="flex:1;">Convert Staged Files</button>
+        <button class="ghost-btn hidden" id="convert-zip-btn">Export All ZIP</button>
+      </div>
+      <div id="convert-results"></div>
+    </section>
+
+    <!-- MODE 2: PRECISION COMPRESSION ENGINE -->
+    <section class="panel hidden" id="mode-compress">
+      <h2 class="panel-title">Precision Compression</h2>
+      <p class="panel-desc">Hit an exact KB/MB ceiling via binary-search optimization or dial a target percentage.</p>
+
+      <div class="seg-tabs" id="comp-mode-tabs">
+        <button class="seg-btn active" data-cmode="exact">Exact Size</button>
+        <button class="seg-btn" data-cmode="percent">Percentage</button>
+        <button class="seg-btn" data-cmode="preset">Smart Presets</button>
+      </div>
+
+      <!-- Exact Target Size -->
+      <div id="comp-pane-exact">
+        <div class="field-row">
+          <div class="field-group" style="flex:2;">
+            <label class="field-label" for="exact-size-val">Target Ceiling</label>
+            <input type="number" id="exact-size-val" class="input-box mono" value="180" min="5" step="5" />
+          </div>
+          <div class="field-group" style="flex:1;">
+            <label class="field-label" for="exact-size-unit">Unit</label>
+            <select id="exact-size-unit" class="select-box mono">
+              <option value="KB" selected>KB</option>
+              <option value="MB">MB</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+          <button class="sample-pill exact-quick" data-val="100" data-unit="KB">100 KB (Portal)</button>
+          <button class="sample-pill exact-quick" data-val="250" data-unit="KB">250 KB (Web)</button>
+          <button class="sample-pill exact-quick" data-val="1" data-unit="MB">1 MB (Mail)</button>
+          <button class="sample-pill exact-quick" data-val="5" data-unit="MB">5 MB (HD)</button>
+        </div>
+      </div>
+
+      <!-- Percentage Reduction with Mechanical Vernier Ruler -->
+      <div id="comp-pane-percent" class="hidden">
+        <div class="vernier-wrap" id="vernier-slider">
+          <div class="vernier-head">
+            <div>
+              <div class="field-label">Reduction Target</div>
+              <div class="mono" style="font-size:11px;color:var(--text-secondary);" id="vernier-est">Drag ruler horizontally</div>
+            </div>
+            <div class="vernier-val" id="vernier-val">60%</div>
+          </div>
+          <div class="vernier-track" id="vernier-track">
+            <div class="vernier-needle" id="vernier-needle" style="left:61%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Smart Presets -->
+      <div id="comp-pane-preset" class="hidden">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+          <button class="ghost-btn preset-pick active" data-preset="balanced" style="flex-direction:column;padding:12px;border-radius:14px;">
+            <span>Balanced</span><span class="mono" style="font-size:10px;opacity:0.7;">~65% smaller</span>
+          </button>
+          <button class="ghost-btn preset-pick" data-preset="ultralight" style="flex-direction:column;padding:12px;border-radius:14px;">
+            <span>Ultra-Light</span><span class="mono" style="font-size:10px;opacity:0.7;">~85% smaller</span>
+          </button>
+          <button class="ghost-btn preset-pick" data-preset="lossless" style="flex-direction:column;padding:12px;border-radius:14px;">
+            <span>Archival</span><span class="mono" style="font-size:10px;opacity:0.7;">~25% smaller</span>
+          </button>
+          <button class="ghost-btn preset-pick" data-preset="print" style="flex-direction:column;padding:12px;border-radius:14px;">
+            <span>Print Ready</span><span class="mono" style="font-size:10px;opacity:0.7;">High fidelity</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label" for="comp-out-fmt">Image Codec</label>
+          <select id="comp-out-fmt" class="select-box mono">
+            <option value="image/jpeg">JPG (Universal)</option>
+            <option value="image/webp">WebP (Smallest)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Live Binary-Search Convergence Visualizer -->
+      <div class="converge-box" id="converge-box">
+        <div style="display:flex;justify-content:space-between;font-size:11px;">
+          <span class="field-label">Binary-Search Pass</span>
+          <span class="mono" id="converge-log" style="color:var(--accent);">Initializing...</span>
+        </div>
+        <div class="converge-bars" id="converge-bars"></div>
+      </div>
+
+      <button class="primary-btn accent-btn" id="run-compress-btn" style="width:100%;">Compress to Precision Target</button>
+      <div id="compress-results"></div>
+    </section>
+
+    <!-- MODE 3: PDF STUDIO -->
+    <section class="panel hidden" id="mode-pdf">
+      <h2 class="panel-title">PDF Studio</h2>
+      <p class="panel-desc">Merge, split, rotate, watermark, or bind images into publication-grade PDFs locally.</p>
+
+      <div class="seg-tabs" id="pdf-op-tabs">
+        <button class="seg-btn active" data-pdfop="merge">Merge</button>
+        <button class="seg-btn" data-pdfop="split">Split</button>
+        <button class="seg-btn" data-pdfop="rotate">Rotate</button>
+        <button class="seg-btn" data-pdfop="watermark">Mark</button>
+        <button class="seg-btn" data-pdfop="img2pdf">Img&rarr;PDF</button>
+      </div>
+
+      <div id="pdf-opt-split" class="hidden field-row">
+        <div class="field-group">
+          <label class="field-label" for="pdf-range">Page Range (e.g. 1-2 or 1,3)</label>
+          <input type="text" id="pdf-range" class="input-box mono" value="1-2" />
+        </div>
+      </div>
+
+      <div id="pdf-opt-rotate" class="hidden field-row">
+        <div class="field-group">
+          <label class="field-label" for="pdf-deg">Rotation Angle</label>
+          <select id="pdf-deg" class="select-box mono">
+            <option value="90">90° Clockwise</option>
+            <option value="180">180° Invert</option>
+            <option value="270">270° Counter-Clockwise</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="pdf-opt-watermark" class="hidden field-row">
+        <div class="field-group">
+          <label class="field-label" for="pdf-mark-text">Editorial Watermark Text</label>
+          <input type="text" id="pdf-mark-text" class="input-box" value="CONFIDENTIAL · ATLAS" />
+        </div>
+      </div>
+
+      <button class="primary-btn accent-btn" id="run-pdf-btn" style="width:100%;">Execute PDF Operation</button>
+      <div id="pdf-results"></div>
+    </section>
+
+    <!-- MODE 4: MEDIA LAB -->
+    <section class="panel hidden" id="mode-media">
+      <h2 class="panel-title">Media Lab</h2>
+      <p class="panel-desc">Resize, aspect-crop, grade tones, extract dominant palettes, scrub EXIF metadata, or decode audio to WAV.</p>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label" for="media-w">Width (px)</label>
+          <input type="number" id="media-w" class="input-box mono" placeholder="Auto" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="media-h">Height (px)</label>
+          <input type="number" id="media-h" class="input-box mono" placeholder="Auto" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label" for="media-crop">Aspect Crop</label>
+          <select id="media-crop" class="select-box">
+            <option value="none">Original Aspect</option>
+            <option value="1:1">1:1 Square</option>
+            <option value="4:5">4:5 Portrait</option>
+            <option value="16:9">16:9 Widescreen</option>
+            <option value="3:2">3:2 Classic Film</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="media-filter">Editorial Tone</label>
+          <select id="media-filter" class="select-box">
+            <option value="none">Natural</option>
+            <option value="grayscale(100%) contrast(115%)">Noir Silver</option>
+            <option value="sepia(24%) contrast(106%) saturate(112%)">Warm Film</option>
+            <option value="contrast(92%) brightness(105%) saturate(84%)">Matte Fade</option>
+            <option value="contrast(124%) saturate(118%)">Editorial Crisp</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button class="primary-btn accent-btn" id="run-media-btn" style="flex:1;">Process &amp; Scrub EXIF</button>
+        <button class="ghost-btn" id="extract-palette-btn">Palette</button>
+        <button class="ghost-btn" id="audio-wav-btn">Audio&rarr;WAV</button>
+      </div>
+      <div id="palette-box"></div>
+      <div id="media-results"></div>
+    </section>
+
+    <!-- MODE 5: ARCHIVE VAULT & FILE INSPECTOR -->
+    <section class="panel hidden" id="mode-vault">
+      <h2 class="panel-title">Vault &amp; Inspector</h2>
+      <p class="panel-desc">Bundle or peek inside ZIP archives, inspect hex magic bytes, and verify cryptographic SHA-256 hashes.</p>
+
+      <div class="seg-tabs" id="vault-sub-tabs">
+        <button class="seg-btn active" data-vsub="inspect">File Inspector</button>
+        <button class="seg-btn" data-vsub="archive">Archive Vault</button>
+      </div>
+
+      <div id="vault-pane-inspect">
+        <button class="primary-btn accent-btn" id="run-inspect-btn" style="width:100%;margin-bottom:12px;">Inspect Active File &amp; Hash</button>
+        <div id="inspect-output"></div>
+        <div class="field-group" style="margin-top:10px;">
+          <label class="field-label" for="verify-hash-input">Verify SHA-256 Checksum</label>
+          <input type="text" id="verify-hash-input" class="input-box mono" placeholder="Paste expected SHA-256 hash..." />
+          <div id="verify-hash-status" class="mono" style="font-size:11px;margin-top:4px;"></div>
+        </div>
+      </div>
+
+      <div id="vault-pane-archive" class="hidden">
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button class="primary-btn accent-btn" id="zip-bundle-btn" style="flex:1;">Bundle Queue to ZIP</button>
+          <button class="ghost-btn" id="zip-peek-btn">Peek ZIP</button>
+        </div>
+        <div id="vault-results"></div>
+      </div>
+    </section>
+
+    <!-- MODE 6: WORKFLOW PIPELINES -->
+    <section class="panel hidden" id="mode-pipelines">
+      <h2 class="panel-title">Workflow Pipelines</h2>
+      <p class="panel-desc">Chain multi-step transformations into one-tap studio recipes saved directly on your phone.</p>
+
+      <div id="pipeline-list" style="display:flex;flex-direction:column;gap:9px;margin-bottom:14px;"></div>
+
+      <div style="border-top:1px solid var(--border-hairline);padding-top:12px;">
+        <div class="field-label" style="margin-bottom:8px;">Create Custom Recipe</div>
+        <div class="field-row">
+          <input type="text" id="pipe-name" class="input-box" placeholder="Recipe name (e.g. Exam Portal)" />
+        </div>
+        <div class="field-row">
+          <select id="pipe-fmt" class="select-box mono">
+            <option value="image/webp">WebP</option>
+            <option value="image/jpeg">JPG</option>
+            <option value="image/png">PNG</option>
+          </select>
+          <input type="number" id="pipe-maxw" class="input-box mono" value="1600" placeholder="Max px" />
+          <input type="number" id="pipe-kb" class="input-box mono" value="200" placeholder="Max KB" />
+        </div>
+        <button class="ghost-btn" id="save-pipe-btn" style="width:100%;">+ Save Custom Pipeline</button>
+      </div>
+      <div id="pipeline-results"></div>
+    </section>
+  </main>
+
+  <!-- Spring-Physics Floating Mode Dock -->
+  <nav class="dock-shell" aria-label="Atlas Modes">
+    <div class="dock" id="mode-dock">
+      <div class="dock-pill" id="dock-pill"></div>
+      <button class="dock-btn active" data-mode="convert" data-idx="0">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+        <span>Convert</span>
+      </button>
+      <button class="dock-btn" data-mode="compress" data-idx="1">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        <span>Compress</span>
+      </button>
+      <button class="dock-btn" data-mode="pdf" data-idx="2">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>PDF</span>
+      </button>
+      <button class="dock-btn" data-mode="media" data-idx="3">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <span>Media</span>
+      </button>
+      <button class="dock-btn" data-mode="vault" data-idx="4">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Vault</span>
+      </button>
+      <button class="dock-btn" data-mode="pipelines" data-idx="5">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 8.5l7 7"/><circle cx="18" cy="6" r="3"/></svg>
+        <span>Flows</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<!-- Format Picker Bottom Sheet -->
+<div class="sheet-backdrop" id="format-sheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <span class="serif" style="font-size:24px;">Select Output Format</span>
+      <button class="ghost-btn" data-close-sheet="format-sheet">Close</button>
+    </div>
+    <input type="text" id="format-search" class="input-box" placeholder="Search format (e.g. pdf, webp, csv, yaml, ico, wav)..." style="margin-bottom:8px;" />
+    <div class="sheet-body">
+      <div class="format-grid" id="format-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Exports Sheet -->
+<div class="sheet-backdrop" id="history-sheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <span class="serif" style="font-size:24px;">Recent Exports</span>
+      <button class="ghost-btn" data-close-sheet="history-sheet">Close</button>
+    </div>
+    <div class="sheet-body" id="history-list">
+      <p style="color:var(--text-secondary);font-size:12.5px;">Files you convert or compress will appear here for instant re-save or Android Share.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Interactive Atelier Guide Sheet -->
+<div class="sheet-backdrop" id="guide-sheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <span class="serif" style="font-size:24px;">Atelier Guide</span>
+      <button class="ghost-btn" data-close-sheet="guide-sheet">Done</button>
+    </div>
+    <div class="sheet-body">
+      <div class="guide-card">
+        <div class="field-label" style="color:var(--accent);">01 · Kinetic Drop Monolith</div>
+        <p style="margin:6px 0 0;font-size:12.5px;">Tap <strong>Choose Files from Phone</strong> to load any photo, PDF, audio clip, ZIP, or data file—or tap any of the 4 studio samples to test immediately. Flick the 3D astrolabe orb to feel its momentum.</p>
+      </div>
+      <div class="guide-card">
+        <div class="field-label" style="color:var(--accent);">02 · Universal Conversion</div>
+        <p style="margin:6px 0 0;font-size:12.5px;">Convert across PNG, JPG, WebP, BMP, ICO, SVG, PDF, JSON, YAML, CSV, TSV, XML, Markdown, HTML, TXT, WAV, ZIP, and Base64 directly on your device.</p>
+      </div>
+      <div class="guide-card">
+        <div class="field-label" style="color:var(--accent);">03 · Exact-Size Compression</div>
+        <p style="margin:6px 0 0;font-size:12.5px;">Enter any target size (like <strong>180 KB</strong> or <strong>1 MB</strong>) and watch the Binary-Search engine converge right beneath your limit, then drag the <strong>Before / After Loupe</strong> to inspect sharpness.</p>
+      </div>
+      <div class="guide-card">
+        <div class="field-label" style="color:var(--accent);">04 · Gestures &amp; Native Android Save</div>
+        <p style="margin:6px 0 0;font-size:12.5px;"><strong>Swipe Left</strong> on any staged file card to remove (with Undo). <strong>Swipe Right</strong> to jump straight into cryptographic SHA-256 Inspection. All exports save directly into <code>Downloads/Atlas/</code> with 1-tap Share.</p>
+      </div>
+      <div class="guide-card">
+        <div class="field-label" style="color:var(--accent);">05 · Replay &amp; Themes</div>
+        <p style="margin:6px 0 0;font-size:12.5px;">Tap the top-left <strong>ATLAS</strong> emblem anytime to replay the opening animation, or tap the Sun button for the radial <strong>Alabaster / Obsidian</strong> theme wipe.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast">
+  <span id="toast-msg">Ready</span>
+  <button class="toast-action hidden" id="toast-action">Undo</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. NATIVE ANDROID BRIDGE & TACTILE SOUND / HAPTICS
+  // =========================================================================
+  const Native = window.AtlasNative || null;
+  const isNativeAndroid = !!(Native && typeof Native.isNative === 'function' && Native.isNative());
+
+  let soundEnabled = true;
+  let audioCtx = null;
+
+  function playTone(type) {
+    if (Native && typeof Native.haptic === 'function') {
+      if (type === 'tick') Native.haptic('tick');
+      else if (type === 'success') Native.haptic('success');
+      else Native.haptic('medium');
+    } else if (navigator.vibrate) {
+      navigator.vibrate(type === 'tick' ? 8 : type === 'success' ? [14, 30, 20] : 12);
+    }
+
+    if (!soundEnabled) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      if (type === 'tick') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.025);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
+        osc.start(now); osc.stop(now + 0.03);
+      } else if (type === 'success') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(783.99, now + 0.16);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+        osc.start(now); osc.stop(now + 0.35);
+      } else {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(480, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.045);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+        osc.start(now); osc.stop(now + 0.055);
+      }
+    } catch (_) {}
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = String(reader.result || '');
+        const idx = res.indexOf(',');
+        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+      };
+      reader.onerror = () => reject(new Error('Failed to encode blob'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function saveBlobOutput(blob, fileName, silentToast = false) {
+    const mime = blob.type || 'application/octet-stream';
+    if (isNativeAndroid && typeof Native.saveFile === 'function') {
+      try {
+        const b64 = await blobToBase64(blob);
+        const savedPath = Native.saveFile(b64, fileName, mime);
+        if (String(savedPath).startsWith('ERROR:')) {
+          showToast(savedPath.replace('ERROR:', 'Save error: '));
+        } else if (!silentToast) {
+          showToast('Saved to ' + savedPath);
+        }
+      } catch (e) {
+        showToast('Save failed: ' + e.message);
+      }
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      if (!silentToast) showToast('Downloaded ' + fileName);
+    }
+  }
+
+  async function shareBlobOutput(blob, fileName) {
+    const mime = blob.type || 'application/octet-stream';
+    if (isNativeAndroid && typeof Native.shareFile === 'function') {
+      try {
+        const b64 = await blobToBase64(blob);
+        const ok = Native.shareFile(b64, fileName, mime);
+        if (!ok) showToast('Could not open Android Share sheet');
+      } catch (e) {
+        showToast('Share failed: ' + e.message);
+      }
+      return;
+    }
+    if (navigator.share) {
+      try {
+        const f = new File([blob], fileName, { type: mime });
+        await navigator.share({ files: [f], title: fileName });
+        return;
+      } catch (_) {}
+    }
+    await saveBlobOutput(blob, fileName);
+  }
+
+  // =========================================================================
+  // 2. APPLICATION STATE & FORMAT REGISTRY
+  // =========================================================================
+  const state = {
+    theme: localStorage.getItem('atlas_theme') || 'alabaster',
+    mode: 'convert',
+    files: [],
+    selectedId: null,
+    targetFormat: 'webp',
+    compMode: 'exact',
+    compPercent: 60,
+    compPreset: 'balanced',
+    pdfOp: 'merge',
+    vaultSub: 'inspect',
+    exports: [],
+    lastRemoved: null,
+    lastHash: '',
+    pipelines: JSON.parse(localStorage.getItem('atlas_pipelines') || 'null') || [
+      { id: 'p1', name: 'Web Editorial Pack', fmt: 'image/webp', maxW: 1600, maxKB: 220, desc: 'WebP · Max 1600px · Strip EXIF · ≤ 220 KB' },
+      { id: 'p2', name: 'Portal Submission Ready', fmt: 'image/jpeg', maxW: 1200, maxKB: 150, desc: 'JPG · Max 1200px · Strip EXIF · ≤ 150 KB' },
+      { id: 'p3', name: 'Social Portrait Crisp', fmt: 'image/jpeg', maxW: 1080, maxKB: 350, desc: 'JPG · Max 1080px · Strip EXIF · ≤ 350 KB' }
+    ]
+  };
+
+  const FORMATS = [
+    { ext: 'webp', cat: 'Modern Image', mime: 'image/webp', info: 'High-efficiency modern image format with 25–35% smaller files than PNG/JPG.' },
+    { ext: 'jpg', cat: 'Photo Image', mime: 'image/jpeg', info: 'Universal photographic format ideal for portals, emails, and small file targets.' },
+    { ext: 'png', cat: 'Lossless Image', mime: 'image/png', info: 'Lossless pixel fidelity with full alpha transparency support.' },
+    { ext: 'bmp', cat: 'Bitmap Image', mime: 'image/bmp', info: 'Uncompressed raw 24-bit Windows bitmap for legacy workflows.' },
+    { ext: 'ico', cat: 'App Icon', mime: 'image/x-icon', info: 'Square favicon & desktop icon container (auto-fitted 256×256 PNG-in-ICO).' },
+    { ext: 'svg', cat: 'Vector Wrapper', mime: 'image/svg+xml', info: 'Scalable SVG document encapsulating artwork cleanly for web embedding.' },
+    { ext: 'pdf', cat: 'Document', mime: 'application/pdf', info: 'Publication-standard PDF created natively from images, text, Markdown, or JSON.' },
+    { ext: 'json', cat: 'Structured Data', mime: 'application/json', info: 'Formatted JSON data converted cleanly from CSV, TSV, YAML, XML, or text.' },
+    { ext: 'yaml', cat: 'Config Data', mime: 'text/yaml', info: 'Human-readable YAML configuration synthesized from JSON, CSV, or XML.' },
+    { ext: 'csv', cat: 'Spreadsheet', mime: 'text/csv', info: 'Comma-separated table ready for Excel, Google Sheets, and analytics.' },
+    { ext: 'tsv', cat: 'Tab Table', mime: 'text/tab-separated-values', info: 'Tab-delimited data table ideal for database and spreadsheet paste.' },
+    { ext: 'xml', cat: 'Markup Data', mime: 'application/xml', info: 'Structured XML tree generated cleanly from tabular or JSON records.' },
+    { ext: 'html', cat: 'Web Document', mime: 'text/html', info: 'Clean styled standalone HTML document rendered from Markdown, text, or data.' },
+    { ext: 'md', cat: 'Markdown', mime: 'text/markdown', info: 'Portable Markdown document with tables or clean prose formatting.' },
+    { ext: 'txt', cat: 'Plain Text', mime: 'text/plain', info: 'Universal plain-text extraction stripped of proprietary formatting.' },
+    { ext: 'wav', cat: 'Studio Audio', mime: 'audio/wav', info: 'Uncompressed 16-bit PCM WAV decoded cleanly via on-device Web Audio.' },
+    { ext: 'zip', cat: 'Archive', mime: 'application/zip', info: 'Standard DEFLATE compressed archive wrapping any file type.' },
+    { ext: 'base64', cat: 'Developer', mime: 'text/plain', info: 'ASCII Base64 data URI string ready for APIs, CSS, or code embeds.' }
+  ];
+
+  const MODE_TIPS = {
+    convert: '<strong>Convert Atelier:</strong> Stage any file or sample, pick your target format, and convert locally with zero upload.',
+    compress: '<strong>Precision Engine:</strong> Enter an exact KB/MB ceiling to trigger binary-search optimization and inspect via Before/After Loupe.',
+    pdf: '<strong>PDF Studio:</strong> Load 1+ PDFs to merge, split, rotate, or watermark—or load images to bind them into a PDF.',
+    media: '<strong>Media Lab:</strong> Resize, crop, apply editorial film tones, extract 5 dominant hex swatches, scrub EXIF, or decode audio to WAV.',
+    vault: '<strong>Vault &amp; Inspector:</strong> Inspect hex magic bytes &amp; SHA-256 checksums, or bundle/peek inside ZIP archives.',
+    pipelines: '<strong>Workflow Flows:</strong> Run multi-step studio recipes in a single tap or create your own reusable presets.'
+  };
+
+  // =========================================================================
+  // 3. DOM HELPERS & UTILITIES
+  // =========================================================================
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  function fmtBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function getExt(name) {
+    const idx = name.lastIndexOf('.');
+    return idx >= 0 ? name.slice(idx + 1).toLowerCase() : 'bin';
+  }
+
+  function stripExt(name) {
+    const idx = name.lastIndexOf('.');
+    return idx >= 0 ? name.slice(0, idx) : name;
+  }
+
+  function setStatus(txt) {
+    $('#status-text').textContent = txt;
+  }
+
+  let toastTimer = null;
+  function showToast(msg, actionLabel = null, actionFn = null) {
+    const el = $('#toast');
+    $('#toast-msg').textContent = msg;
+    const btn = $('#toast-action');
+    if (actionLabel && actionFn) {
+      btn.textContent = actionLabel;
+      btn.classList.remove('hidden');
+      btn.onclick = () => {
+        el.classList.remove('show');
+        actionFn();
+      };
+    } else {
+      btn.classList.add('hidden');
+      btn.onclick = null;
+    }
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
+  }
+
+  function openSheet(id) {
+    playTone('tap');
+    $('#' + id).classList.add('open');
+  }
+
+  function closeSheet(id) {
+    $('#' + id).classList.remove('open');
+  }
+
+  // Native Android Back Button Handler
+  window.atlasHandleBack = function () {
+    const openBackdrop = $('.sheet-backdrop.open');
+    if (openBackdrop) {
+      openBackdrop.classList.remove('open');
+      return true;
+    }
+    return false;
+  };
+
+  // =========================================================================
+  // 4. THEME & RADIAL WIPE + NATIVE SYSTEM BAR SYNC
+  // =========================================================================
+  function applyTheme(theme, originEl = null) {
+    state.theme = theme;
+    localStorage.setItem('atlas_theme', theme);
+    const isDark = theme === 'obsidian';
+
+    if (originEl) {
+      const rect = originEl.getBoundingClientRect();
+      const cx = Math.round(rect.left + rect.width / 2);
+      const cy = Math.round(rect.top + rect.height / 2);
+      const wipe = $('#theme-wipe');
+      wipe.style.background = isDark ? '#111110' : '#F6F4EF';
+      wipe.style.transition = 'none';
+      wipe.style.clipPath = `circle(0px at ${cx}px ${cy}px)`;
+      wipe.style.opacity = '0.96';
+      requestAnimationFrame(() => {
+        wipe.style.transition = 'clip-path 0.54s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease';
+        wipe.style.clipPath = `circle(140vmax at ${cx}px ${cy}px)`;
+        setTimeout(() => {
+          document.documentElement.setAttribute('data-theme', theme);
+          if (Native && typeof Native.setThemeBars === 'function') Native.setThemeBars(isDark);
+          setTimeout(() => { wipe.style.opacity = '0'; }, 180);
+        }, 210);
+      });
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
+      if (Native && typeof Native.setThemeBars === 'function') Native.setThemeBars(isDark);
+    }
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isDark ? '#111110' : '#F6F4EF');
+  }
+
+  // =========================================================================
+  // 5. CHOREOGRAPHED OPENING ANIMATION
+  // =========================================================================
+  let splashTimer = null;
+  function playIntro() {
+    const sp = $('#splash-screen');
+    const fill = $('#splash-fill');
+    const pct = $('#splash-pct');
+    sp.classList.remove('done', 'playing');
+    fill.style.width = '0%';
+    pct.textContent = '00% · CALIBRATING ENGINE';
+    void sp.offsetWidth;
+    sp.classList.add('playing');
+
+    const start = performance.now();
+    const duration = 2350;
+    const labels = [
+      'CALIBRATING ENGINE',
+      'LOADING CODEC MATRIX',
+      'ALIGNING ASTROLABE',
+      'ATELIER READY'
+    ];
+
+    function step(now) {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const p = Math.round(eased * 100);
+      fill.style.width = p + '%';
+      const li = Math.min(labels.length - 1, Math.floor(eased * labels.length));
+      pct.textContent = String(p).padStart(2, '0') + '% · ' + labels[li];
+      if (t < 1 && !sp.classList.contains('done')) {
+        requestAnimationFrame(step);
+      } else if (!sp.classList.contains('done')) {
+        finishIntro();
+      }
+    }
+    requestAnimationFrame(step);
+    clearTimeout(splashTimer);
+    splashTimer = setTimeout(finishIntro, 2600);
+  }
+
+  function finishIntro() {
+    clearTimeout(splashTimer);
+    $('#splash-screen').classList.add('done');
+  }
+
+  // =========================================================================
+  // 6. 60FPS AMBIENT ASTROLABE CANVAS & METALLIC CONFETTI BURST
+  // =========================================================================
+  const ambCanvas = $('#ambient-canvas');
+  const ambCtx = ambCanvas.getContext('2d');
+  let ambW = 0, ambH = 0, ambAngle = 0, ambBoost = 0;
+  const ripples = [];
+  const stars = Array.from({ length: 24 }, () => ({
+    x: Math.random(), y: Math.random(),
+    vx: (Math.random() - 0.5) * 0.00025,
+    vy: (Math.random() - 0.5) * 0.00025,
+    r: 1 + Math.random() * 1.4
+  }));
+
+  function resizeCanvases() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ambW = window.innerWidth;
+    ambH = window.innerHeight;
+    ambCanvas.width = ambW * dpr;
+    ambCanvas.height = ambH * dpr;
+    ambCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    confCanvas.width = ambW * dpr;
+    confCanvas.height = ambH * dpr;
+    confCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function triggerShockwave(x, y) {
+    ripples.push({ x: x || ambW / 2, y: y || ambH * 0.35, r: 10, alpha: 0.45 });
+    ambBoost = 0.035;
+  }
+
+  function drawAmbient() {
+    ambCtx.clearRect(0, 0, ambW, ambH);
+    const dark = state.theme === 'obsidian';
+    const strokeMain = dark ? 'rgba(194,168,120,0.09)' : 'rgba(154,123,79,0.11)';
+    const dotCol = dark ? 'rgba(242,239,233,0.18)' : 'rgba(22,22,20,0.14)';
+
+    ambAngle += 0.0018 + ambBoost;
+    ambBoost *= 0.94;
+
+    const cx = ambW * 0.5;
+    const cy = ambH * 0.32;
+    const baseR = Math.min(ambW, ambH) * 0.46;
+
+    ambCtx.save();
+    ambCtx.translate(cx, cy);
+    ambCtx.strokeStyle = strokeMain;
+    ambCtx.lineWidth = 1;
+
+    ambCtx.save();
+    ambCtx.rotate(ambAngle);
+    ambCtx.beginPath();
+    ambCtx.arc(0, 0, baseR, 0, Math.PI * 1.45);
+    ambCtx.stroke();
+    ambCtx.restore();
+
+    ambCtx.save();
+    ambCtx.rotate(-ambAngle * 1.4);
+    ambCtx.setLineDash([3, 8]);
+    ambCtx.beginPath();
+    ambCtx.arc(0, 0, baseR * 0.72, 0, Math.PI * 2);
+    ambCtx.stroke();
+    ambCtx.restore();
+    ambCtx.restore();
+
+    ambCtx.fillStyle = dotCol;
+    for (const s of stars) {
+      s.x = (s.x + s.vx + 1) % 1;
+      s.y = (s.y + s.vy + 1) % 1;
+      ambCtx.beginPath();
+      ambCtx.arc(s.x * ambW, s.y * ambH, s.r, 0, Math.PI * 2);
+      ambCtx.fill();
+    }
+
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      rp.r += 7;
+      rp.alpha *= 0.93;
+      if (rp.alpha < 0.01) { ripples.splice(i, 1); continue; }
+      ambCtx.strokeStyle = `rgba(${dark ? '194,168,120' : '154,123,79'},${rp.alpha})`;
+      ambCtx.lineWidth = 1.2;
+      ambCtx.beginPath();
+      ambCtx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ambCtx.stroke();
+    }
+
+    requestAnimationFrame(drawAmbient);
+  }
+
+  // Metallic Celebration Confetti
+  const confCanvas = $('#confetti-canvas');
+  const confCtx = confCanvas.getContext('2d');
+  const sparks = [];
+
+  function burstMetallic() {
+    const cx = ambW / 2;
+    const cy = ambH * 0.48;
+    const palette = state.theme === 'obsidian'
+      ? ['#C2A878', '#F2EFE9', '#8A734B', '#E5D3B3']
+      : ['#9A7B4F', '#161614', '#C5A87D', '#6E6A63'];
+    for (let i = 0; i < 42; i++) {
+      const ang = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.3;
+      const spd = 2.6 + Math.random() * 5.2;
+      sparks.push({
+        x: cx, y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 2.2,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 0.25,
+        size: 3 + Math.random() * 4,
+        col: palette[i % palette.length],
+        life: 1
+      });
+    }
+    triggerShockwave(cx, cy);
+  }
+
+  function drawSparks() {
+    confCtx.clearRect(0, 0, ambW, ambH);
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.14;
+      p.vx *= 0.985;
+      p.rot += p.vrot;
+      p.life -= 0.018;
+      if (p.life <= 0) { sparks.splice(i, 1); continue; }
+      confCtx.save();
+      confCtx.globalAlpha = Math.max(0, p.life);
+      confCtx.translate(p.x, p.y);
+      confCtx.rotate(p.rot);
+      confCtx.fillStyle = p.col;
+      confCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size * 0.55);
+      confCtx.restore();
+    }
+    requestAnimationFrame(drawSparks);
+  }
+
+  // =========================================================================
+  // 7. SPIN-INTERACTIVE 3D WIREFRAME ASTROLABE ORB
+  // =========================================================================
+  const orbCanvas = $('#orb-canvas');
+  const orbCtx = orbCanvas.getContext('2d');
+  const orbState = { rx: 0.4, ry: 0.2, vx: 0.008, vy: 0.014, dragging: false, lx: 0, ly: 0 };
+
+  function initOrb() {
+    const stage = $('#orb-stage');
+    stage.addEventListener('pointerdown', (e) => {
+      orbState.dragging = true;
+      orbState.lx = e.clientX;
+      orbState.ly = e.clientY;
+      stage.setPointerCapture(e.pointerId);
+      playTone('tick');
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!orbState.dragging) return;
+      const dx = e.clientX - orbState.lx;
+      const dy = e.clientY - orbState.ly;
+      orbState.lx = e.clientX;
+      orbState.ly = e.clientY;
+      orbState.vy = dx * 0.016;
+      orbState.vx = -dy * 0.016;
+      orbState.ry += orbState.vy;
+      orbState.rx += orbState.vx;
+    });
+    const endDrag = () => {
+      if (!orbState.dragging) return;
+      orbState.dragging = false;
+      if (Math.hypot(orbState.vx, orbState.vy) > 0.14) {
+        playTone('tick');
+        triggerShockwave();
+      }
+    };
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+  }
+
+  function project3D(x, y, z, rx, ry, cx, cy, scale) {
+    const cy1 = Math.cos(ry), sy1 = Math.sin(ry);
+    const x1 = x * cy1 - z * sy1;
+    const z1 = x * sy1 + z * cy1;
+    const cx1 = Math.cos(rx), sx1 = Math.sin(rx);
+    const y2 = y * cx1 - z1 * sx1;
+    const z2 = y * sx1 + z1 * cx1;
+    const p = 3.2 / (3.2 - z2 * 0.45);
+    return { x: cx + x1 * scale * p, y: cy + y2 * scale * p, z: z2 };
+  }
+
+  function drawOrb() {
+    const w = orbCanvas.width, h = orbCanvas.height;
+    orbCtx.clearRect(0, 0, w, h);
+    if (!orbState.dragging) {
+      orbState.rx += orbState.vx;
+      orbState.ry += orbState.vy;
+      orbState.vx = orbState.vx * 0.96 + 0.004 * 0.04;
+      orbState.vy = orbState.vy * 0.96 + 0.011 * 0.04;
+    }
+
+    const speed = Math.hypot(orbState.vx, orbState.vy) * 45;
+    $('#orb-telemetry').textContent = `ASTROLABE · ω ${speed.toFixed(1)}`;
+
+    const dark = state.theme === 'obsidian';
+    const ink = dark ? 'rgba(242,239,233,0.68)' : 'rgba(22,22,20,0.62)';
+    const acc = dark ? '#C2A878' : '#9A7B4F';
+    const cx = w / 2, cy = h / 2, R = 94;
+
+    // Draw 4 meridian rings & 2 latitude rings
+    const rings = [
+      { type: 'meridian', a: 0, col: ink, lw: 1.5 },
+      { type: 'meridian', a: Math.PI / 3, col: ink, lw: 1.1 },
+      { type: 'meridian', a: (2 * Math.PI) / 3, col: ink, lw: 1.1 },
+      { type: 'equator', lat: 0, col: acc, lw: 2.1 },
+      { type: 'equator', lat: 0.55, col: ink, lw: 0.9 },
+      { type: 'equator', lat: -0.55, col: ink, lw: 0.9 }
+    ];
+
+    for (const rg of rings) {
+      orbCtx.beginPath();
+      const segs = 44;
+      for (let i = 0; i <= segs; i++) {
+        const t = (i / segs) * Math.PI * 2;
+        let x, y, z;
+        if (rg.type === 'meridian') {
+          x = Math.cos(t) * Math.cos(rg.a);
+          y = Math.sin(t);
+          z = Math.cos(t) * Math.sin(rg.a);
+        } else {
+          const rr = Math.cos(rg.lat);
+          x = Math.cos(t) * rr;
+          y = Math.sin(rg.lat);
+          z = Math.sin(t) * rr;
+        }
+        const pt = project3D(x, y, z, orbState.rx, orbState.ry, cx, cy, R);
+        if (i === 0) orbCtx.moveTo(pt.x, pt.y);
+        else orbCtx.lineTo(pt.x, pt.y);
+      }
+      orbCtx.strokeStyle = rg.col;
+      orbCtx.lineWidth = rg.lw;
+      orbCtx.stroke();
+    }
+
+    // Center Bronze Keystone Diamond
+    orbCtx.fillStyle = acc;
+    orbCtx.beginPath();
+    orbCtx.moveTo(cx, cy - 11);
+    orbCtx.lineTo(cx + 8, cy);
+    orbCtx.lineTo(cx, cy + 11);
+    orbCtx.lineTo(cx - 8, cy);
+    orbCtx.closePath();
+    orbCtx.fill();
+
+    requestAnimationFrame(drawOrb);
+  }
+
+  // =========================================================================
+  // 8. FILE QUEUE MANAGEMENT & SWIPE GESTURES
+  // =========================================================================
+  function addFilesToQueue(fileList) {
+    const incoming = Array.from(fileList || []);
+    if (!incoming.length) return;
+    playTone('medium');
+    for (const f of incoming) {
+      const id = 'f_' + Math.random().toString(36).slice(2, 9);
+      const item = {
+        id,
+        file: f,
+        name: f.name,
+        size: f.size,
+        type: f.type || '',
+        ext: getExt(f.name),
+        thumbUrl: f.type.startsWith('image/') ? URL.createObjectURL(f) : null
+      };
+      state.files.push(item);
+      state.selectedId = id;
+    }
+    renderQueue();
+    updateVernierEstimate();
+    autoSelectSmartFormat();
+    showToast(`Staged ${incoming.length} file${incoming.length > 1 ? 's' : ''}`);
+  }
+
+  function autoSelectSmartFormat() {
+    const active = getActiveFile();
+    if (!active) return;
+    if (active.ext === 'json') setTargetFormat('csv');
+    else if (active.ext === 'csv') setTargetFormat('json');
+    else if (active.ext === 'md') setTargetFormat('html');
+    else if (active.type.startsWith('audio/')) setTargetFormat('wav');
+    else if (active.ext === 'png') setTargetFormat('webp');
+    else if (active.ext === 'jpg' || active.ext === 'jpeg') setTargetFormat('webp');
+    else if (active.ext === 'webp') setTargetFormat('png');
+  }
+
+  function getActiveFile() {
+    if (!state.files.length) return null;
+    return state.files.find(f => f.id === state.selectedId) || state.files[0];
+  }
+
+  function removeFileById(id) {
+    const idx = state.files.findIndex(f => f.id === id);
+    if (idx < 0) return;
+    const [removed] = state.files.splice(idx, 1);
+    state.lastRemoved = { item: removed, idx };
+    if (state.selectedId === id) {
+      state.selectedId = state.files[0] ? state.files[0].id : null;
+    }
+    renderQueue();
+    updateVernierEstimate();
+    showToast(`Removed ${removed.name}`, 'Undo', () => {
+      if (!state.lastRemoved) return;
+      state.files.splice(state.lastRemoved.idx, 0, state.lastRemoved.item);
+      state.selectedId = state.lastRemoved.item.id;
+      state.lastRemoved = null;
+      renderQueue();
+      updateVernierEstimate();
+    });
+  }
+
+  function renderQueue() {
+    const has = state.files.length > 0;
+    const mono = $('#drop-monolith');
+    $('#monolith-full').classList.toggle('hidden', has);
+    $('#monolith-compact').classList.toggle('hidden', !has);
+    mono.classList.toggle('compact', has);
+    $('#queue-section').classList.toggle('hidden', !has);
+
+    const totalSize = state.files.reduce((a, b) => a + b.size, 0);
+    $('#compact-summary').textContent = `${state.files.length} file${state.files.length === 1 ? '' : 's'} staged`;
+    $('#queue-meta').textContent = `${state.files.length} · ${fmtBytes(totalSize)}`;
+
+    const list = $('#queue-list');
+    list.innerHTML = '';
+    for (const item of state.files) {
+      const wrap = document.createElement('div');
+      wrap.className = 'swipe-wrap';
+      wrap.innerHTML = `
+        <div class="swipe-bg-left">Remove</div>
+        <div class="swipe-bg-right">Inspect</div>
+        <div class="file-card ${item.id === state.selectedId ? 'selected' : ''}">
+          <div class="file-thumb">${item.thumbUrl ? `<img src="${item.thumbUrl}" alt="" />` : item.ext.slice(0, 4)}</div>
+          <div class="file-info">
+            <div class="file-name">${escapeHtml(item.name)}</div>
+            <div class="file-sub">${item.ext.toUpperCase()} · ${fmtBytes(item.size)}</div>
+          </div>
+          <button class="file-remove" aria-label="Remove">&times;</button>
+        </div>
+      `;
+
+      const card = wrap.querySelector('.file-card');
+      const bgL = wrap.querySelector('.swipe-bg-left');
+      const bgR = wrap.querySelector('.swipe-bg-right');
+
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.file-remove')) return;
+        state.selectedId = item.id;
+        playTone('tick');
+        renderQueue();
+        updateVernierEstimate();
+      });
+
+      wrap.querySelector('.file-remove').addEventListener('click', () => {
+        playTone('tap');
+        removeFileById(item.id);
+      });
+
+      // Swipe Left (Remove) & Swipe Right (Quick Inspect)
+      let sx = 0, dx = 0, swiping = false;
+      card.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.file-remove')) return;
+        sx = e.clientX; dx = 0; swiping = true;
+        card.style.transition = 'none';
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (!swiping) return;
+        dx = e.clientX - sx;
+        if (Math.abs(dx) < 8) return;
+        card.style.transform = `translateX(${Math.max(-110, Math.min(110, dx))}px)`;
+        bgL.style.opacity = dx < -12 ? Math.min(1, Math.abs(dx) / 70) : 0;
+        bgR.style.opacity = dx > 12 ? Math.min(1, dx / 70) : 0;
+      });
+      const finishSwipe = () => {
+        if (!swiping) return;
+        swiping = false;
+        card.style.transition = 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)';
+        if (dx < -78) {
+          playTone('tap');
+          removeFileById(item.id);
+        } else if (dx > 78) {
+          state.selectedId = item.id;
+          card.style.transform = 'translateX(0)';
+          bgL.style.opacity = 0; bgR.style.opacity = 0;
+          switchMode('vault', 4);
+          setVaultSub('inspect');
+          runFileInspector();
+        } else {
+          card.style.transform = 'translateX(0)';
+          bgL.style.opacity = 0; bgR.style.opacity = 0;
+        }
+      };
+      card.addEventListener('pointerup', finishSwipe);
+      card.addEventListener('pointercancel', finishSwipe);
+
+      list.appendChild(wrap);
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // =========================================================================
+  // 9. QUICK STUDIO SAMPLES (4 REAL SYNTHESIZED FILES)
+  // =========================================================================
+  async function loadSample(kind) {
+    playTone('medium');
+    if (kind === 'image') {
+      const c = document.createElement('canvas');
+      c.width = 1400; c.height = 980;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 1400, 980);
+      grad.addColorStop(0, '#ECE9E1');
+      grad.addColorStop(0.55, '#DFD8CA');
+      grad.addColorStop(1, '#9A7B4F');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1400, 980);
+
+      // Architectural grid & sculptural geometry for crisp compression testing
+      ctx.strokeStyle = 'rgba(22,22,20,0.14)';
+      ctx.lineWidth = 2;
+      for (let x = 80; x < 1400; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 980); ctx.stroke(); }
+      for (let y = 80; y < 980; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1400, y); ctx.stroke(); }
+
+      ctx.strokeStyle = '#161614'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(700, 490, 290, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#9A7B4F'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(700, 490, 340, 130, -0.45, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(700, 490, 340, 130, 0.45, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = '#161614';
+      ctx.font = 'bold 120px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ATLAS', 700, 520);
+      ctx.font = '26px monospace';
+      ctx.fillStyle = '#554E42';
+      ctx.fillText('ATELIER MONOGRAPH · 1400 × 980 MASTER SAMPLE', 700, 585);
+
+      const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+      addFilesToQueue([new File([blob], 'atlas_monograph_master.png', { type: 'image/png' })]);
+    } else if (kind === 'json') {
+      const sample = [
+        { id: 1, title: 'Atelier Chair', category: 'Furniture', material: 'Walnut', price_usd: 840, stock: 14 },
+        { id: 2, title: 'Meridian Lamp', category: 'Lighting', material: 'Brushed Brass', price_usd: 320, stock: 29 },
+        { id: 3, title: 'Monolith Desk', category: 'Furniture', material: 'Travertine', price_usd: 1950, stock: 5 },
+        { id: 4, title: 'Vernier Clock', category: 'Objects', material: 'Anodized Steel', price_usd: 410, stock: 18 }
+      ];
+      const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+      addFilesToQueue([new File([blob], 'atelier_catalog.json', { type: 'application/json' })]);
+    } else if (kind === 'pdf') {
+      if (!window.PDFLib) { showToast('PDF engine still loading—check internet connection'); return; }
+      const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(StandardFonts.TimesRoman);
+      for (let p = 1; p <= 3; p++) {
+        const page = doc.addPage([595, 842]);
+        page.drawRectangle({ x: 36, y: 36, width: 523, height: 770, borderColor: rgb(0.6, 0.48, 0.31), borderWidth: 1 });
+        page.drawText(`ATLAS MONOGRAPH — FOLIO 0${p}`, { x: 70, y: 740, size: 22, font, color: rgb(0.09, 0.09, 0.08) });
+        page.drawText(`Sample page ${p} of 3 for testing PDF Merge, Split, Rotate, and Watermark.`, { x: 70, y: 695, size: 12, font, color: rgb(0.4, 0.38, 0.35) });
+      }
+      const bytes = await doc.save();
+      addFilesToQueue([new File([bytes], 'atlas_folio_3pages.pdf', { type: 'application/pdf' })]);
+    } else if (kind === 'audio') {
+      const wavBlob = synthesizeSampleWav();
+      addFilesToQueue([new File([wavBlob], 'atlas_chime_440hz.wav', { type: 'audio/wav' })]);
+    }
+  }
+
+  function synthesizeSampleWav() {
+    const sr = 22050, dur = 1.6, n = Math.floor(sr * dur);
+    const buf = new ArrayBuffer(44 + n * 2);
+    const view = new DataView(buf);
+    const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, 'RIFF'); view.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    ws(36, 'data'); view.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      const env = Math.exp(-t * 2.4);
+      const sample = (Math.sin(2 * Math.PI * 440 * t) * 0.5 + Math.sin(2 * Math.PI * 659.25 * t) * 0.3) * env;
+      view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true);
+    }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
+  // =========================================================================
+  // 10. EXPORT HISTORY & RESULT CARDS
+  // =========================================================================
+  function recordExport(blob, fileName, origSize = null) {
+    const entry = {
+      id: 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      blob,
+      fileName,
+      size: blob.size,
+      origSize,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    state.exports.unshift(entry);
+    if (state.exports.length > 20) state.exports.pop();
+    renderHistory();
+    return entry;
+  }
+
+  function renderHistory() {
+    const badge = $('#history-badge');
+    if (state.exports.length > 0) {
+      badge.style.display = 'flex';
+      badge.textContent = state.exports.length;
+    } else {
+      badge.style.display = 'none';
+    }
+    const list = $('#history-list');
+    if (!state.exports.length) {
+      list.innerHTML = '<p style="color:var(--text-secondary);font-size:12.5px;">Files you convert or compress will appear here for instant re-save or Android Share.</p>';
+      return;
+    }
+    list.innerHTML = '';
+    for (const ex of state.exports) {
+      const row = document.createElement('div');
+      row.className = 'guide-card';
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;';
+      row.innerHTML = `
+        <div style="min-width:0;">
+          <div style="font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ex.fileName)}</div>
+          <div class="mono" style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;">${fmtBytes(ex.size)} · ${ex.time}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="ghost-btn h-save" style="padding:6px 10px;">Save</button>
+          <button class="ghost-btn h-share" style="padding:6px 10px;border-color:var(--accent);color:var(--accent);">Share</button>
+        </div>
+      `;
+      row.querySelector('.h-save').onclick = () => { playTone('tap'); saveBlobOutput(ex.blob, ex.fileName); };
+      row.querySelector('.h-share').onclick = () => { playTone('tap'); shareBlobOutput(ex.blob, ex.fileName); };
+      list.appendChild(row);
+    }
+  }
+
+  function renderResultBox(container, entry, extraHtml = '', loupeData = null) {
+    const savedPct = entry.origSize && entry.origSize > 0
+      ? ((1 - entry.size / entry.origSize) * 100).toFixed(1)
+      : null;
+
+    const card = document.createElement('div');
+    card.className = 'result-card';
+    card.innerHTML = `
+      <div class="delta-row">
+        <div style="min-width:0;">
+          <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(entry.fileName)}</div>
+          <div class="mono" style="font-size:11px;color:var(--text-secondary);margin-top:2px;">
+            ${entry.origSize ? `${fmtBytes(entry.origSize)} → ` : ''}<strong style="color:var(--text-primary);">${fmtBytes(entry.size)}</strong>
+          </div>
+        </div>
+        ${savedPct !== null ? `<span class="delta-badge">${Number(savedPct) >= 0 ? '-' + savedPct : '+' + Math.abs(Number(savedPct))}%</span>` : '<span class="delta-badge">READY</span>'}
+      </div>
+      ${extraHtml}
+      <div class="loupe-holder"></div>
+      <div style="display:flex;gap:8px;">
+        <button class="primary-btn accent-btn r-save" style="flex:1;">Save to Downloads</button>
+        <button class="ghost-btn r-share">Share</button>
+      </div>
+    `;
+
+    card.querySelector('.r-save').onclick = () => { playTone('tap'); saveBlobOutput(entry.blob, entry.fileName); };
+    card.querySelector('.r-share').onclick = () => { playTone('tap'); shareBlobOutput(entry.blob, entry.fileName); };
+
+    if (loupeData) {
+      const holder = card.querySelector('.loupe-holder');
+      holder.innerHTML = `
+        <div class="loupe-stage">
+          <img class="loupe-img" src="${loupeData.beforeUrl}" alt="Original" />
+          <div class="loupe-after-wrap"><img class="loupe-img" src="${loupeData.afterUrl}" alt="Compressed" /></div>
+          <div class="loupe-handle"><div class="loupe-knob">⇆</div></div>
+          <span class="loupe-tag" style="left:8px;">Before · ${fmtBytes(entry.origSize)}</span>
+          <span class="loupe-tag" style="right:8px;">After · ${fmtBytes(entry.size)}</span>
+        </div>
+      `;
+      const stage = holder.querySelector('.loupe-stage');
+      const afterWrap = holder.querySelector('.loupe-after-wrap');
+      const handle = holder.querySelector('.loupe-handle');
+      let dragging = false;
+      const updateSplit = (clientX) => {
+        const rect = stage.getBoundingClientRect();
+        const pct = Math.max(4, Math.min(96, ((clientX - rect.left) / rect.width) * 100));
+        afterWrap.style.clipPath = `inset(0 0 0 ${pct}%)`;
+        handle.style.left = pct + '%';
+      };
+      stage.addEventListener('pointerdown', (e) => { dragging = true; stage.setPointerCapture(e.pointerId); updateSplit(e.clientX); });
+      stage.addEventListener('pointermove', (e) => { if (dragging) updateSplit(e.clientX); });
+      stage.addEventListener('pointerup', () => { dragging = false; });
+    }
+
+    container.prepend(card);
+  }
+
+  // =========================================================================
+  // 11. UNIVERSAL CONVERTER ENGINE
+  // =========================================================================
+  function loadImageFromBlob(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not decode image')); };
+      img.src = url;
+    });
+  }
+
+  function encodeBMP(canvas) {
+    const w = canvas.width, h = canvas.height;
+    const ctx = canvas.getContext('2d');
+    const imgData = ctx.getImageData(0, 0, w, h).data;
+    const rowSize = Math.floor((24 * w + 31) / 32) * 4;
+    const pixelArraySize = rowSize * h;
+    const fileSize = 54 + pixelArraySize;
+    const buf = new ArrayBuffer(fileSize);
+    const dv = new DataView(buf);
+    dv.setUint8(0, 0x42); dv.setUint8(1, 0x4D);
+    dv.setUint32(2, fileSize, true);
+    dv.setUint32(10, 54, true);
+    dv.setUint32(14, 40, true);
+    dv.setInt32(18, w, true);
+    dv.setInt32(22, h, true);
+    dv.setUint16(26, 1, true);
+    dv.setUint16(28, 24, true);
+    dv.setUint32(34, pixelArraySize, true);
+    let offset = 54;
+    for (let y = h - 1; y >= 0; y--) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        dv.setUint8(offset + x * 3, imgData[i + 2]);
+        dv.setUint8(offset + x * 3 + 1, imgData[i + 1]);
+        dv.setUint8(offset + x * 3 + 2, imgData[i]);
+      }
+      offset += rowSize;
+    }
+    return new Blob([buf], { type: 'image/bmp' });
+  }
+
+  async function encodeICO(img) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const scale = Math.min(256 / img.width, 256 / img.height);
+    const dw = img.width * scale, dh = img.height * scale;
+    ctx.drawImage(img, (256 - dw) / 2, (256 - dh) / 2, dw, dh);
+    const pngBlob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+    const out = new Uint8Array(22 + pngBytes.length);
+    const dv = new DataView(out.buffer);
+    dv.setUint16(0, 0, true);
+    dv.setUint16(2, 1, true);
+    dv.setUint16(4, 1, true);
+    out[6] = 0; out[7] = 0; out[8] = 0; out[9] = 0;
+    dv.setUint16(10, 1, true);
+    dv.setUint16(12, 32, true);
+    dv.setUint32(14, pngBytes.length, true);
+    dv.setUint32(18, 22, true);
+    out.set(pngBytes, 22);
+    return new Blob([out], { type: 'image/x-icon' });
+  }
+
+  function parseCSV(text, sep = ',') {
+    const lines = text.trim().split(/\r?\n/).filter(Boolean);
+    if (!lines.length) return [];
+    const splitLine = (l) => l.split(sep).map(s => s.trim().replace(/^"|"$/g, ''));
+    const headers = splitLine(lines[0]);
+    return lines.slice(1).map(l => {
+      const vals = splitLine(l);
+      const obj = {};
+      headers.forEach((h, i) => { obj[h || `col_${i + 1}`] = vals[i] ?? ''; });
+      return obj;
+    });
+  }
+
+  function toDelimited(data, sep = ',') {
+    const arr = Array.isArray(data) ? data : [data];
+    if (!arr.length || typeof arr[0] !== 'object') return String(data);
+    const keys = Array.from(new Set(arr.flatMap(o => Object.keys(o || {}))));
+    const esc = (v) => {
+      const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+      return s.includes(sep) || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    return [keys.join(sep), ...arr.map(r => keys.map(k => esc(r[k])).join(sep))].join('\n');
+  }
+
+  function toXML(data, rootName = 'atlas') {
+    const build = (val, tag) => {
+      if (Array.isArray(val)) return val.map(v => build(v, 'item')).join('\n');
+      if (val && typeof val === 'object') {
+        const inner = Object.entries(val).map(([k, v]) => build(v, k.replace(/[^a-zA-Z0-9_-]/g, '_'))).join('');
+        return `<${tag}>${inner}</${tag}>`;
+      }
+      return `<${tag}>${escapeHtml(val == null ? '' : String(val))}</${tag}>`;
+    };
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<${rootName}>\n${build(data, 'record')}\n</${rootName}>`;
+  }
+
+  function simpleYAML(obj, indent = 0) {
+    if (window.jsyaml) return window.jsyaml.dump(obj);
+    const pad = '  '.repeat(indent);
+    if (Array.isArray(obj)) return obj.map(i => `${pad}- ${typeof i === 'object' ? '\n' + simpleYAML(i, indent + 1) : i}`).join('\n');
+    if (obj && typeof obj === 'object') return Object.entries(obj).map(([k, v]) => `${pad}${k}: ${typeof v === 'object' ? '\n' + simpleYAML(v, indent + 1) : v}`).join('\n');
+    return String(obj);
+  }
+
+  async function decodeAudioToWav(file) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC();
+    const arr = await file.arrayBuffer();
+    const audioBuf = await ctx.decodeAudioData(arr);
+    const ch = audioBuf.numberOfChannels;
+    const sr = audioBuf.sampleRate;
+    const len = audioBuf.length;
+    const blockAlign = ch * 2;
+    const dataSize = len * blockAlign;
+    const out = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(out);
+    const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, 'RIFF'); view.setUint32(4, 36 + dataSize, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, ch, true);
+    view.setUint32(24, sr, true); view.setUint32(28, sr * blockAlign, true);
+    view.setUint16(32, blockAlign, true); view.setUint16(34, 16, true);
+    ws(36, 'data'); view.setUint32(40, dataSize, true);
+    let offset = 44;
+    for (let i = 0; i < len; i++) {
+      for (let c = 0; c < ch; c++) {
+        const s = Math.max(-1, Math.min(1, audioBuf.getChannelData(c)[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        offset += 2;
+      }
+    }
+    try { await ctx.close(); } catch (_) {}
+    return new Blob([out], { type: 'audio/wav' });
+  }
+
+  async function convertSingleFile(item, targetExt, quality) {
+    const base = stripExt(item.name);
+
+    // Universal Base64
+    if (targetExt === 'base64') {
+      const b64 = await blobToBase64(item.file);
+      const uri = `data:${item.type || 'application/octet-stream'};base64,${b64}`;
+      return { blob: new Blob([uri], { type: 'text/plain' }), name: `${base}.base64.txt` };
+    }
+
+    // Universal ZIP
+    if (targetExt === 'zip') {
+      if (!window.JSZip) throw new Error('ZIP library loading...');
+      const z = new window.JSZip();
+      z.file(item.name, item.file);
+      const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } });
+      return { blob, name: `${base}.zip` };
+    }
+
+    // Audio to WAV
+    if (targetExt === 'wav') {
+      const wavBlob = await decodeAudioToWav(item.file);
+      return { blob: wavBlob, name: `${base}.wav` };
+    }
+
+    // Image conversions
+    if (item.type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'svg'].includes(item.ext)) {
+      const img = await loadImageFromBlob(item.file);
+      if (targetExt === 'ico') {
+        return { blob: await encodeICO(img), name: `${base}.ico` };
+      }
+      if (targetExt === 'svg') {
+        const b64 = await blobToBase64(item.file);
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${img.width}" height="${img.height}" viewBox="0 0 ${img.width} ${img.height}"><image href="data:${item.type || 'image/png'};base64,${b64}" width="${img.width}" height="${img.height}" /></svg>`;
+        return { blob: new Blob([svg], { type: 'image/svg+xml' }), name: `${base}.svg` };
+      }
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d');
+      if (targetExt === 'jpg' || targetExt === 'bmp') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, c.width, c.height);
+      }
+      ctx.drawImage(img, 0, 0);
+
+      if (targetExt === 'bmp') {
+        return { blob: encodeBMP(c), name: `${base}.bmp` };
+      }
+      if (targetExt === 'pdf') {
+        if (!window.PDFLib) throw new Error('PDF library loading...');
+        const { PDFDocument } = window.PDFLib;
+        const pdfDoc = await PDFDocument.create();
+        const jpgBlob = await new Promise(r => c.toBlob(r, 'image/jpeg', quality));
+        const emb = await pdfDoc.embedJpg(await jpgBlob.arrayBuffer());
+        const page = pdfDoc.addPage([emb.width, emb.height]);
+        page.drawImage(emb, { x: 0, y: 0, width: emb.width, height: emb.height });
+        return { blob: new Blob([await pdfDoc.save()], { type: 'application/pdf' }), name: `${base}.pdf` };
+      }
+      const mimeMap = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+      if (mimeMap[targetExt]) {
+        const blob = await new Promise(r => c.toBlob(r, mimeMap[targetExt], quality));
+        return { blob, name: `${base}.${targetExt}` };
+      }
+    }
+
+    // Text / Data / Document conversions
+    const text = await item.file.text();
+    let parsed = null;
+    try {
+      if (item.ext === 'json') parsed = JSON.parse(text);
+      else if (item.ext === 'csv') parsed = parseCSV(text, ',');
+      else if (item.ext === 'tsv') parsed = parseCSV(text, '\t');
+      else if ((item.ext === 'yaml' || item.ext === 'yml') && window.jsyaml) parsed = window.jsyaml.load(text);
+    } catch (_) { parsed = null; }
+
+    if (targetExt === 'json') {
+      const out = JSON.stringify(parsed !== null ? parsed : { filename: item.name, content: text }, null, 2);
+      return { blob: new Blob([out], { type: 'application/json' }), name: `${base}.json` };
+    }
+    if (targetExt === 'yaml') {
+      const out = simpleYAML(parsed !== null ? parsed : { filename: item.name, content: text });
+      return { blob: new Blob([out], { type: 'text/yaml' }), name: `${base}.yaml` };
+    }
+    if (targetExt === 'csv') {
+      const out = parsed !== null ? toDelimited(parsed, ',') : text.split(/\r?\n/).map(l => `"${l.replace(/"/g, '""')}"`).join('\n');
+      return { blob: new Blob([out], { type: 'text/csv' }), name: `${base}.csv` };
+    }
+    if (targetExt === 'tsv') {
+      const out = parsed !== null ? toDelimited(parsed, '\t') : text;
+      return { blob: new Blob([out], { type: 'text/tab-separated-values' }), name: `${base}.tsv` };
+    }
+    if (targetExt === 'xml') {
+      const out = toXML(parsed !== null ? parsed : { text });
+      return { blob: new Blob([out], { type: 'application/xml' }), name: `${base}.xml` };
+    }
+    if (targetExt === 'html') {
+      const bodyHtml = text
+        .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+        .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+        .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br/>');
+      const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(base)}</title><style>body{font-family:Georgia,serif;max-width:740px;margin:48px auto;padding:0 20px;line-height:1.6;background:#F6F4EF;color:#161614;}pre{font-family:monospace;background:#ECE9E1;padding:16px;border-radius:10px;overflow:auto;}</style></head><body><h1>${escapeHtml(base)}</h1><div>${bodyHtml}</div></body></html>`;
+      return { blob: new Blob([docHtml], { type: 'text/html' }), name: `${base}.html` };
+    }
+    if (targetExt === 'md') {
+      const out = parsed !== null && Array.isArray(parsed) && parsed.length
+        ? `# ${base}\n\n` + toDelimited(parsed, ' | ').replace(/\n/g, ' |\n| ')
+        : `# ${base}\n\n${text}`;
+      return { blob: new Blob([out], { type: 'text/markdown' }), name: `${base}.md` };
+    }
+    if (targetExt === 'txt') {
+      const out = parsed !== null ? JSON.stringify(parsed, null, 2) : text.replace(/<[^>]+>/g, '');
+      return { blob: new Blob([out], { type: 'text/plain' }), name: `${base}.txt` };
+    }
+    if (targetExt === 'pdf') {
+      if (!window.PDFLib) throw new Error('PDF library loading...');
+      const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
+      const pdfDoc = await PDFDocument.create();
+      const font = await pdfDoc.embedFont(StandardFonts.Courier);
+      const lines = text.replace(/[^\x20-\x7E\n\r\t]/g, ' ').split(/\r?\n/);
+      let page = pdfDoc.addPage([595, 842]);
+      let y = 790;
+      for (const ln of lines) {
+        const chunks = ln.match(/.{1,78}/g) || [''];
+        for (const ch of chunks) {
+          if (y < 54) { page = pdfDoc.addPage([595, 842]); y = 790; }
+          page.drawText(ch, { x: 48, y, size: 10, font, color: rgb(0.1, 0.1, 0.09) });
+          y -= 14;
+        }
+      }
+      return { blob: new Blob([await pdfDoc.save()], { type: 'application/pdf' }), name: `${base}.pdf` };
+    }
+
+    throw new Error(`Direct conversion from .${item.ext} to .${targetExt} is not applicable; try ZIP or Base64.`);
+  }
+
+  let lastBatchConverted = [];
+  async function runConversion() {
+    if (!state.files.length) { showToast('Stage at least one file first'); return; }
+    playTone('medium');
+    setStatus('Converting...');
+    const rail = $('#conv-progress');
+    const fill = $('#conv-progress-fill');
+    rail.classList.add('show');
+    fill.style.width = '10%';
+    const resBox = $('#convert-results');
+    resBox.innerHTML = '';
+    lastBatchConverted = [];
+    const quality = Number($('#conv-quality').value) / 100;
+
+    try {
+      for (let i = 0; i < state.files.length; i++) {
+        const f = state.files[i];
+        const out = await convertSingleFile(f, state.targetFormat, quality);
+        lastBatchConverted.push(out);
+        const entry = recordExport(out.blob, out.name, f.size);
+        renderResultBox(resBox, entry);
+        fill.style.width = Math.round(((i + 1) / state.files.length) * 100) + '%';
+      }
+      $('#convert-zip-btn').classList.toggle('hidden', lastBatchConverted.length < 2);
+      playTone('success');
+      burstMetallic();
+      setStatus('Conversion Done');
+    } catch (e) {
+      showToast(e.message || 'Conversion error');
+      setStatus('Ready');
+    } finally {
+      setTimeout(() => rail.classList.remove('show'), 900);
+    }
+  }
+
+  // =========================================================================
+  // 12. PRECISION COMPRESSION ENGINE (BINARY SEARCH EXACT SIZE + VERNIER)
+  // =========================================================================
+  async function compressImageToTarget(file, targetBytes, mime, onPass) {
+    const img = await loadImageFromBlob(file);
+    let scale = 1.0;
+    let bestBlob = null;
+    let passCount = 0;
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(64, Math.round(img.width * scale));
+      c.height = Math.max(64, Math.round(img.height * scale));
+      const ctx = c.getContext('2d');
+      if (mime === 'image/jpeg') { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+
+      let lo = 0.08, hi = 0.96;
+      for (let step = 0; step < 6; step++) {
+        passCount++;
+        const mid = (lo + hi) / 2;
+        const b = await new Promise(r => c.toBlob(r, mime, mid));
+        if (onPass) onPass(passCount, b.size, targetBytes, mid, scale);
+        if (b.size <= targetBytes) {
+          bestBlob = b;
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+        await new Promise(r => setTimeout(r, 35));
+      }
+      if (bestBlob && bestBlob.size <= targetBytes) break;
+      scale *= 0.78;
+    }
+
+    if (!bestBlob) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(64, Math.round(img.width * scale));
+      c.height = Math.max(64, Math.round(img.height * scale));
+      const ctx = c.getContext('2d');
+      if (mime === 'image/jpeg') { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      bestBlob = await new Promise(r => c.toBlob(r, mime, 0.12));
+    }
+    return bestBlob;
+  }
+
+  async function runCompression() {
+    const active = getActiveFile();
+    if (!active) { showToast('Stage a file to compress first'); return; }
+    playTone('medium');
+    setStatus('Optimizing...');
+    const resBox = $('#compress-results');
+    resBox.innerHTML = '';
+
+    let targetBytes;
+    if (state.compMode === 'exact') {
+      const v = Math.max(5, Number($('#exact-size-val').value) || 150);
+      const u = $('#exact-size-unit').value;
+      targetBytes = u === 'MB' ? v * 1024 * 1024 : v * 1024;
+    } else if (state.compMode === 'percent') {
+      targetBytes = Math.max(4096, Math.round(active.size * (1 - state.compPercent / 100)));
+    } else {
+      const map = { balanced: 0.35, ultralight: 0.15, lossless: 0.75, print: 0.6 };
+      targetBytes = Math.max(8192, Math.round(active.size * (map[state.compPreset] || 0.35)));
+    }
+
+    try {
+      if (active.type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(active.ext)) {
+        const mime = $('#comp-out-fmt').value;
+        const ext = mime === 'image/webp' ? 'webp' : 'jpg';
+        const box = $('#converge-box');
+        const bars = $('#converge-bars');
+        const log = $('#converge-log');
+        box.classList.add('show');
+        bars.innerHTML = '';
+
+        const outBlob = await compressImageToTarget(active.file, targetBytes, mime, (pass, sz, tgt, q, sc) => {
+          log.textContent = `Pass ${pass} · Q${Math.round(q * 100)} · ${fmtBytes(sz)}`;
+          const bar = document.createElement('div');
+          bar.className = 'c-bar' + (sz <= tgt ? ' best' : '');
+          const ratio = Math.min(1, sz / Math.max(active.size, tgt * 1.5));
+          bar.style.height = Math.max(12, Math.round(ratio * 100)) + '%';
+          bars.appendChild(bar);
+          if (bars.children.length > 14) bars.firstChild.remove();
+        });
+
+        const outName = `${stripExt(active.name)}_atlas.${ext}`;
+        const entry = recordExport(outBlob, outName, active.size);
+        const beforeUrl = URL.createObjectURL(active.file);
+        const afterUrl = URL.createObjectURL(outBlob);
+        renderResultBox(
+          resBox,
+          entry,
+          `<div class="mono" style="font-size:10.5px;color:var(--text-secondary);margin-bottom:4px;">Target ceiling: ${fmtBytes(targetBytes)} · Landed at ${fmtBytes(outBlob.size)}</div>`,
+          { beforeUrl, afterUrl }
+        );
+      } else {
+        // Non-image precision compression: minify JSON/text + max DEFLATE ZIP
+        if (!window.JSZip) throw new Error('ZIP engine loading...');
+        const z = new window.JSZip();
+        if (active.ext === 'json') {
+          const min = JSON.stringify(JSON.parse(await active.file.text()));
+          z.file(active.name, min);
+        } else {
+          z.file(active.name, active.file);
+        }
+        const zipBlob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } });
+        const outName = `${stripExt(active.name)}_compressed.zip`;
+        const entry = recordExport(zipBlob, outName, active.size);
+        renderResultBox(resBox, entry, `<div class="mono" style="font-size:10.5px;color:var(--text-secondary);margin-bottom:6px;">Applied Level-9 DEFLATE stream compression</div>`);
+      }
+
+      playTone('success');
+      burstMetallic();
+      setStatus('Target Reached');
+    } catch (e) {
+      showToast(e.message || 'Compression failed');
+      setStatus('Ready');
+    }
+  }
+
+  // =========================================================================
+  // 13. PDF STUDIO ENGINE
+  // =========================================================================
+  async function runPdfStudio() {
+    if (!window.PDFLib) { showToast('PDF engine still loading...'); return; }
+    if (!state.files.length) { showToast('Stage PDF or image files first'); return; }
+    playTone('medium');
+    setStatus('Processing PDF...');
+    const resBox = $('#pdf-results');
+    resBox.innerHTML = '';
+    const { PDFDocument, degrees, StandardFonts, rgb } = window.PDFLib;
+
+    try {
+      let outBytes, outName;
+      if (state.pdfOp === 'merge') {
+        const pdfs = state.files.filter(f => f.ext === 'pdf');
+        if (!pdfs.length) throw new Error('Stage at least one PDF file to merge');
+        const merged = await PDFDocument.create();
+        for (const p of pdfs) {
+          const src = await PDFDocument.load(await p.file.arrayBuffer());
+          const copied = await merged.copyPages(src, src.getPageIndices());
+          copied.forEach(pg => merged.addPage(pg));
+        }
+        outBytes = await merged.save();
+        outName = `atlas_merged_${pdfs.length}files.pdf`;
+      } else if (state.pdfOp === 'split') {
+        const pdf = state.files.find(f => f.ext === 'pdf');
+        if (!pdf) throw new Error('Stage a PDF file to split');
+        const src = await PDFDocument.load(await pdf.file.arrayBuffer());
+        const total = src.getPageCount();
+        const indices = new Set();
+        for (const part of ($('#pdf-range').value || '1').split(',')) {
+          const m = part.trim().match(/^(\d+)(?:-(\d+))?$/);
+          if (m) {
+            const a = Math.max(1, Number(m[1]));
+            const b = Math.min(total, Number(m[2] || m[1]));
+            for (let i = a; i <= b; i++) indices.add(i - 1);
+          }
+        }
+        if (!indices.size) throw new Error(`Enter pages between 1 and ${total}`);
+        const dst = await PDFDocument.create();
+        const pages = await dst.copyPages(src, Array.from(indices));
+        pages.forEach(pg => dst.addPage(pg));
+        outBytes = await dst.save();
+        outName = `${stripExt(pdf.name)}_split.pdf`;
+      } else if (state.pdfOp === 'rotate') {
+        const pdf = state.files.find(f => f.ext === 'pdf');
+        if (!pdf) throw new Error('Stage a PDF file to rotate');
+        const doc = await PDFDocument.load(await pdf.file.arrayBuffer());
+        const deg = Number($('#pdf-deg').value) || 90;
+        doc.getPages().forEach(pg => pg.setRotation(degrees((pg.getRotation().angle + deg) % 360)));
+        outBytes = await doc.save();
+        outName = `${stripExt(pdf.name)}_rot${deg}.pdf`;
+      } else if (state.pdfOp === 'watermark') {
+        const pdf = state.files.find(f => f.ext === 'pdf');
+        if (!pdf) throw new Error('Stage a PDF file to watermark');
+        const doc = await PDFDocument.load(await pdf.file.arrayBuffer());
+        const font = await doc.embedFont(StandardFonts.HelveticaBold);
+        const mark = $('#pdf-mark-text').value.trim() || 'ATLAS';
+        doc.getPages().forEach(pg => {
+          const { width, height } = pg.getSize();
+          pg.drawText(mark, {
+            x: width * 0.16, y: height * 0.44, size: 36, font,
+            color: rgb(0.6, 0.48, 0.31), opacity: 0.28, rotate: degrees(34)
+          });
+        });
+        outBytes = await doc.save();
+        outName = `${stripExt(pdf.name)}_watermarked.pdf`;
+      } else if (state.pdfOp === 'img2pdf') {
+        const imgs = state.files.filter(f => f.type.startsWith('image/'));
+        if (!imgs.length) throw new Error('Stage one or more images to bundle into PDF');
+        const doc = await PDFDocument.create();
+        for (const item of imgs) {
+          const im = await loadImageFromBlob(item.file);
+          const c = document.createElement('canvas');
+          c.width = im.width; c.height = im.height;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(im, 0, 0);
+          const jpg = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+          const emb = await doc.embedJpg(await jpg.arrayBuffer());
+          const pg = doc.addPage([emb.width, emb.height]);
+          pg.drawImage(emb, { x: 0, y: 0, width: emb.width, height: emb.height });
+        }
+        outBytes = await doc.save();
+        outName = `atlas_portfolio_${imgs.length}pages.pdf`;
+      }
+
+      const blob = new Blob([outBytes], { type: 'application/pdf' });
+      const entry = recordExport(blob, outName);
+      renderResultBox(resBox, entry);
+      playTone('success');
+      burstMetallic();
+      setStatus('PDF Exported');
+    } catch (e) {
+      showToast(e.message || 'PDF operation error');
+      setStatus('Ready');
+    }
+  }
+
+  // =========================================================================
+  // 14. MEDIA LAB ENGINE (RESIZE, CROP, FILTERS, PALETTE, EXIF SCRUB, WAV)
+  // =========================================================================
+  async function runMediaLab() {
+    const active = getActiveFile();
+    if (!active || !active.type.startsWith('image/')) { showToast('Stage an image file first'); return; }
+    playTone('medium');
+    setStatus('Processing Media...');
+    const resBox = $('#media-results');
+    resBox.innerHTML = '';
+
+    try {
+      const img = await loadImageFromBlob(active.file);
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      const crop = $('#media-crop').value;
+      if (crop !== 'none') {
+        const [rw, rh] = crop.split(':').map(Number);
+        const targetRatio = rw / rh;
+        const currRatio = sw / sh;
+        if (currRatio > targetRatio) {
+          sw = Math.round(sh * targetRatio);
+          sx = Math.round((img.width - sw) / 2);
+        } else {
+          sh = Math.round(sw / targetRatio);
+          sy = Math.round((img.height - sh) / 2);
+        }
+      }
+
+      let dw = Number($('#media-w').value) || 0;
+      let dh = Number($('#media-h').value) || 0;
+      if (dw && !dh) dh = Math.round((dw / sw) * sh);
+      else if (dh && !dw) dw = Math.round((dh / sh) * sw);
+      else if (!dw && !dh) { dw = sw; dh = sh; }
+
+      const c = document.createElement('canvas');
+      c.width = dw; c.height = dh;
+      const ctx = c.getContext('2d');
+      const filter = $('#media-filter').value;
+      if (filter !== 'none') ctx.filter = filter;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+      const outName = `${stripExt(active.name)}_scrubbed_${dw}x${dh}.jpg`;
+      const entry = recordExport(blob, outName, active.size);
+      renderResultBox(resBox, entry, `<div class="mono" style="font-size:10.5px;color:var(--success);margin-bottom:6px;">✓ EXIF / GPS metadata scrubbed · ${dw}×${dh}px</div>`);
+      playTone('success');
+      burstMetallic();
+      setStatus('Media Ready');
+    } catch (e) {
+      showToast(e.message || 'Media processing failed');
+      setStatus('Ready');
+    }
+  }
+
+  async function extractPalette() {
+    const active = getActiveFile();
+    if (!active || !active.type.startsWith('image/')) { showToast('Stage an image to extract colors'); return; }
+    playTone('tap');
+    const img = await loadImageFromBlob(active.file);
+    const c = document.createElement('canvas');
+    c.width = 48; c.height = 48;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, 48, 48);
+    const d = ctx.getImageData(0, 0, 48, 48).data;
+    const buckets = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      const r = Math.round(d[i] / 32) * 32;
+      const g = Math.round(d[i + 1] / 32) * 32;
+      const b = Math.round(d[i + 2] / 32) * 32;
+      const key = `${Math.min(255, r)},${Math.min(255, g)},${Math.min(255, b)}`;
+      buckets.set(key, (buckets.get(key) || 0) + 1);
+    }
+    const top = Array.from(buckets.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const hexes = top.map(([k]) => '#' + k.split(',').map(n => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase());
+
+    const box = $('#palette-box');
+    box.innerHTML = `<div class="swatch-grid">${hexes.map(h => `
+      <div class="swatch-item" data-hex="${h}">
+        <div class="swatch-color" style="background:${h};"></div>
+        <div class="swatch-hex">${h}</div>
+      </div>`).join('')}</div>`;
+    box.querySelectorAll('.swatch-item').forEach(el => {
+      el.onclick = () => {
+        playTone('tick');
+        if (navigator.clipboard) navigator.clipboard.writeText(el.dataset.hex).catch(() => {});
+        showToast('Copied ' + el.dataset.hex);
+      };
+    });
+  }
+
+  // =========================================================================
+  // 15. VAULT & FILE INSPECTOR ENGINE
+  // =========================================================================
+  async function runFileInspector() {
+    const active = getActiveFile();
+    if (!active) { showToast('Stage a file to inspect'); return; }
+    playTone('tap');
+    setStatus('Inspecting...');
+    const buf = await active.file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const magic = Array.from(bytes.slice(0, 12)).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+
+    let sha256 = 'Requires Secure Context', sha1 = 'Requires Secure Context';
+    if (crypto && crypto.subtle) {
+      const h256 = await crypto.subtle.digest('SHA-256', buf);
+      const h1 = await crypto.subtle.digest('SHA-1', buf);
+      sha256 = Array.from(new Uint8Array(h256)).map(b => b.toString(16).padStart(2, '0')).join('');
+      sha1 = Array.from(new Uint8Array(h1)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    state.lastHash = sha256;
+
+    let extraDim = '—';
+    if (active.type.startsWith('image/')) {
+      try {
+        const im = await loadImageFromBlob(active.file);
+        extraDim = `${im.width} × ${im.height} px`;
+      } catch (_) {}
+    }
+
+    $('#inspect-output').innerHTML = `
+      <div class="spec-grid">
+        <div class="spec-cell"><div class="spec-k">File Name</div><div class="spec-v">${escapeHtml(active.name)}</div></div>
+        <div class="spec-cell"><div class="spec-k">Exact Size</div><div class="spec-v">${fmtBytes(active.size)} (${active.size.toLocaleString()} B)</div></div>
+        <div class="spec-cell"><div class="spec-k">MIME Type</div><div class="spec-v">${escapeHtml(active.type || 'application/octet-stream')}</div></div>
+        <div class="spec-cell"><div class="spec-k">Dimensions</div><div class="spec-v">${extraDim}</div></div>
+      </div>
+      <div class="spec-cell" style="margin-bottom:8px;"><div class="spec-k">Hex Magic Header (12 Bytes)</div><div class="spec-v" style="color:var(--accent);">${magic || 'EMPTY'}</div></div>
+      <div class="spec-cell" style="margin-bottom:8px;"><div class="spec-k">SHA-256 Checksum</div><div class="spec-v">${sha256}</div></div>
+      <div class="spec-cell"><div class="spec-k">SHA-1 Checksum</div><div class="spec-v">${sha1}</div></div>
+    `;
+    setStatus('Inspected');
+  }
+
+  async function bundleZip() {
+    if (!window.JSZip) { showToast('ZIP library loading...'); return; }
+    if (!state.files.length) { showToast('Stage files to archive'); return; }
+    playTone('medium');
+    const z = new window.JSZip();
+    for (const f of state.files) z.file(f.name, f.file);
+    const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } });
+    const totalOrig = state.files.reduce((a, b) => a + b.size, 0);
+    const entry = recordExport(blob, `atlas_vault_${state.files.length}files.zip`, totalOrig);
+    const box = $('#vault-results');
+    box.innerHTML = '';
+    renderResultBox(box, entry);
+    playTone('success');
+    burstMetallic();
+  }
+
+  async function peekZip() {
+    if (!window.JSZip) { showToast('ZIP library loading...'); return; }
+    const zipItem = state.files.find(f => f.ext === 'zip');
+    if (!zipItem) { showToast('Stage a .zip file to peek inside'); return; }
+    playTone('tap');
+    const z = await window.JSZip.loadAsync(zipItem.file);
+    const box = $('#vault-results');
+    box.innerHTML = '';
+    const entries = Object.values(z.files).filter(e => !e.dir);
+    if (!entries.length) { box.innerHTML = '<p style="color:var(--text-secondary);">Archive is empty.</p>'; return; }
+    for (const ent of entries) {
+      const row = document.createElement('div');
+      row.className = 'guide-card';
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:10px 12px;margin-bottom:8px;';
+      row.innerHTML = `<div class="mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ent.name)}</div><button class="ghost-btn" style="padding:5px 10px;">Extract</button>`;
+      row.querySelector('button').onclick = async () => {
+        playTone('tap');
+        const b = await ent.async('blob');
+        const cleanName = ent.name.split('/').pop() || 'extracted_file';
+        recordExport(b, cleanName);
+        await saveBlobOutput(b, cleanName);
+      };
+      box.appendChild(row);
+    }
+  }
+
+  // =========================================================================
+  // 16. WORKFLOW PIPELINES ENGINE
+  // =========================================================================
+  function renderPipelines() {
+    const list = $('#pipeline-list');
+    list.innerHTML = '';
+    for (const p of state.pipelines) {
+      const card = document.createElement('div');
+      card.className = 'guide-card';
+      card.style.cssText = 'margin:0;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;';
+      card.innerHTML = `
+        <div style="min-width:0;">
+          <div style="font-weight:600;font-size:13px;">${escapeHtml(p.name)}</div>
+          <div class="mono" style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;">${escapeHtml(p.desc)}</div>
+        </div>
+        <button class="primary-btn accent-btn" style="padding:8px 13px;font-size:11.5px;flex-shrink:0;">Run</button>
+      `;
+      card.querySelector('button').onclick = () => runPipeline(p);
+      list.appendChild(card);
+    }
+  }
+
+  async function runPipeline(pipe) {
+    const active = getActiveFile();
+    if (!active || !active.type.startsWith('image/')) { showToast('Stage an image to run this pipeline'); return; }
+    playTone('medium');
+    setStatus('Running Flow...');
+    try {
+      const img = await loadImageFromBlob(active.file);
+      const scale = img.width > pipe.maxW ? pipe.maxW / img.width : 1;
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      const ctx = c.getContext('2d');
+      if (pipe.fmt === 'image/jpeg') { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const resizedBlob = await new Promise(r => c.toBlob(r, pipe.fmt, 0.92));
+      const finalBlob = await compressImageToTarget(resizedBlob, pipe.maxKB * 1024, pipe.fmt);
+      const ext = pipe.fmt === 'image/webp' ? 'webp' : pipe.fmt === 'image/png' ? 'png' : 'jpg';
+      const entry = recordExport(finalBlob, `${stripExt(active.name)}_${pipe.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.${ext}`, active.size);
+      const resBox = $('#pipeline-results');
+      resBox.innerHTML = '';
+      renderResultBox(resBox, entry, `<div class="mono" style="font-size:10.5px;color:var(--success);margin-bottom:6px;">✓ Pipeline complete: ${escapeHtml(pipe.desc)}</div>`);
+      playTone('success');
+      burstMetallic();
+      setStatus('Flow Complete');
+    } catch (e) {
+      showToast(e.message || 'Pipeline error');
+      setStatus('Ready');
+    }
+  }
+
+  // =========================================================================
+  // 17. MECHANICAL VERNIER RULER SLIDER & FORMAT SHEET
+  // =========================================================================
+  function initVernier() {
+    const track = $('#vernier-track');
+    for (let i = 0; i <= 36; i++) {
+      const t = document.createElement('div');
+      t.className = 'v-tick' + (i % 6 === 0 ? ' major' : '');
+      track.appendChild(t);
+    }
+
+    const wrap = $('#vernier-slider');
+    let dragging = false;
+    let lastTick = -1;
+
+    const update = (clientX) => {
+      const rect = track.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const pct = Math.round(5 + ratio * 90);
+      state.compPercent = pct;
+      $('#vernier-val').textContent = pct + '%';
+      $('#vernier-needle').style.left = (ratio * 100) + '%';
+      const ticks = track.querySelectorAll('.v-tick');
+      const litIdx = Math.round(ratio * (ticks.length - 1));
+      ticks.forEach((tk, i) => tk.classList.toggle('lit', i <= litIdx));
+      if (litIdx !== lastTick) {
+        lastTick = litIdx;
+        playTone('tick');
+      }
+      updateVernierEstimate();
+    };
+
+    wrap.addEventListener('pointerdown', (e) => { dragging = true; wrap.setPointerCapture(e.pointerId); update(e.clientX); });
+    wrap.addEventListener('pointermove', (e) => { if (dragging) update(e.clientX); });
+    wrap.addEventListener('pointerup', () => { dragging = false; });
+  }
+
+  function updateVernierEstimate() {
+    const f = getActiveFile();
+    if (!f) { $('#vernier-est').textContent = 'Drag ruler horizontally'; return; }
+    const est = Math.max(4096, Math.round(f.size * (1 - state.compPercent / 100)));
+    $('#vernier-est').textContent = `Est. ${fmtBytes(f.size)} → ~${fmtBytes(est)}`;
+  }
+
+  function renderFormatGrid(filter = '') {
+    const q = filter.trim().toLowerCase();
+    const grid = $('#format-grid');
+    grid.innerHTML = '';
+    const matches = FORMATS.filter(f => !q || f.ext.includes(q) || f.cat.toLowerCase().includes(q));
+    for (const f of matches) {
+      const chip = document.createElement('div');
+      chip.className = 'fmt-chip' + (f.ext === state.targetFormat ? ' selected' : '');
+      chip.innerHTML = `<div class="fmt-ext">.${f.ext.toUpperCase()}</div><div class="fmt-cat">${f.cat}</div>`;
+      chip.onclick = () => {
+        playTone('tick');
+        setTargetFormat(f.ext);
+        closeSheet('format-sheet');
+      };
+      grid.appendChild(chip);
+    }
+  }
+
+  function setTargetFormat(ext) {
+    const found = FORMATS.find(f => f.ext === ext) || FORMATS[0];
+    state.targetFormat = found.ext;
+    $('#selected-fmt-label').textContent = found.ext.toUpperCase();
+    $('#selected-fmt-cat').textContent = found.cat;
+    $('#format-explainer').innerHTML = `<strong>${found.ext.toUpperCase()}:</strong> ${found.info}`;
+  }
+
+  // =========================================================================
+  // 18. MODE SWITCHING & EVENT WIRING
+  // =========================================================================
+  function switchMode(mode, idx) {
+    state.mode = mode;
+    playTone('tick');
+    $$('.dock-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    $('#dock-pill').style.transform = `translateX(${idx * 100}%)`;
+    ['convert', 'compress', 'pdf', 'media', 'vault', 'pipelines'].forEach(m => {
+      $('#mode-' + m).classList.toggle('hidden', m !== mode);
+    });
+    $('#tip-text').innerHTML = MODE_TIPS[mode];
+    $('#tip-bar').classList.remove('hidden');
+  }
+
+  function setVaultSub(sub) {
+    state.vaultSub = sub;
+    $$('#vault-sub-tabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.vsub === sub));
+    $('#vault-pane-inspect').classList.toggle('hidden', sub !== 'inspect');
+    $('#vault-pane-archive').classList.toggle('hidden', sub !== 'archive');
+  }
+
+  function initEvents() {
+    $('#splash-skip-btn').onclick = finishIntro;
+    $('#replay-intro-btn').onclick = () => { playTone('tap'); playIntro(); };
+    $('#theme-btn').onclick = () => { playTone('tap'); applyTheme(state.theme === 'alabaster' ? 'obsidian' : 'alabaster', $('#theme-btn')); };
+    $('#sound-btn').onclick = () => {
+      soundEnabled = !soundEnabled;
+      $('#sound-btn').classList.toggle('active', !soundEnabled);
+      showToast(soundEnabled ? 'Tactile sound enabled' : 'Sound muted (haptics active)');
+    };
+    $('#guide-btn').onclick = () => openSheet('guide-sheet');
+    $('#history-btn').onclick = () => openSheet('history-sheet');
+    $('#tip-close').onclick = () => $('#tip-bar').classList.add('hidden');
+
+    // File picking & drag-drop
+    const fileInput = $('#file-input');
+    $('#pick-files-btn').onclick = () => { playTone('tap'); fileInput.click(); };
+    $('#add-more-btn').onclick = () => { playTone('tap'); fileInput.click(); };
+    $('#clear-queue-btn').onclick = () => {
+      playTone('tap');
+      state.files = []; state.selectedId = null;
+      renderQueue();
+      showToast('Queue cleared');
+    };
+    fileInput.onchange = (e) => {
+      addFilesToQueue(e.target.files);
+      fileInput.value = '';
+    };
+
+    const mono = $('#drop-monolith');
+    mono.addEventListener('dragover', (e) => { e.preventDefault(); mono.classList.add('dragover'); });
+    mono.addEventListener('dragleave', () => mono.classList.remove('dragover'));
+    mono.addEventListener('drop', (e) => {
+      e.preventDefault(); mono.classList.remove('dragover');
+      addFilesToQueue(e.dataTransfer.files);
+    });
+
+    $$('.sample-pill[data-sample]').forEach(btn => {
+      btn.onclick = () => loadSample(btn.dataset.sample);
+    });
+
+    // Mode dock
+    $$('.dock-btn').forEach(btn => {
+      btn.onclick = () => switchMode(btn.dataset.mode, Number(btn.dataset.idx));
+    });
+
+    // Sheets close
+    $$('.sheet-backdrop').forEach(bd => {
+      bd.addEventListener('click', (e) => { if (e.target === bd) bd.classList.remove('open'); });
+    });
+    $$('[data-close-sheet]').forEach(btn => {
+      btn.onclick = () => closeSheet(btn.dataset.closeSheet);
+    });
+
+    // Convert events
+    $('#open-format-sheet').onclick = () => { renderFormatGrid(''); $('#format-search').value = ''; openSheet('format-sheet'); };
+    $('#format-search').oninput = (e) => renderFormatGrid(e.target.value);
+    $('#conv-quality').oninput = (e) => { $('#conv-q-val').textContent = e.target.value + '%'; };
+    $('#run-convert-btn').onclick = runConversion;
+    $('#convert-zip-btn').onclick = async () => {
+      if (!window.JSZip || !lastBatchConverted.length) return;
+      playTone('medium');
+      const z = new window.JSZip();
+      lastBatchConverted.forEach(item => z.file(item.name, item.blob));
+      const zb = await z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } });
+      recordExport(zb, `atlas_converted_batch.zip`);
+      await saveBlobOutput(zb, `atlas_converted_batch.zip`);
+    };
+
+    // Compress events
+    $$('#comp-mode-tabs .seg-btn').forEach(btn => {
+      btn.onclick = () => {
+        playTone('tick');
+        state.compMode = btn.dataset.cmode;
+        $$('#comp-mode-tabs .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+        ['exact', 'percent', 'preset'].forEach(k => $('#comp-pane-' + k).classList.toggle('hidden', k !== state.compMode));
+      };
+    });
+    $$('.exact-quick').forEach(btn => {
+      btn.onclick = () => {
+        playTone('tick');
+        $('#exact-size-val').value = btn.dataset.val;
+        $('#exact-size-unit').value = btn.dataset.unit;
+      };
+    });
+    $$('.preset-pick').forEach(btn => {
+      btn.onclick = () => {
+        playTone('tick');
+        state.compPreset = btn.dataset.preset;
+        $$('.preset-pick').forEach(b => b.classList.toggle('active', b === btn));
+      };
+    });
+    $('#run-compress-btn').onclick = runCompression;
+
+    // PDF events
+    $$('#pdf-op-tabs .seg-btn').forEach(btn => {
+      btn.onclick = () => {
+        playTone('tick');
+        state.pdfOp = btn.dataset.pdfop;
+        $$('#pdf-op-tabs .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+        $('#pdf-opt-split').classList.toggle('hidden', state.pdfOp !== 'split');
+        $('#pdf-opt-rotate').classList.toggle('hidden', state.pdfOp !== 'rotate');
+        $('#pdf-opt-watermark').classList.toggle('hidden', state.pdfOp !== 'watermark');
+      };
+    });
+    $('#run-pdf-btn').onclick = runPdfStudio;
+
+    // Media events
+    $('#run-media-btn').onclick = runMediaLab;
+    $('#extract-palette-btn').onclick = extractPalette;
+    $('#audio-wav-btn').onclick = async () => {
+      const f = getActiveFile();
+      if (!f) { showToast('Stage an audio file first'); return; }
+      playTone('medium');
+      try {
+        const wav = await decodeAudioToWav(f.file);
+        const entry = recordExport(wav, `${stripExt(f.name)}.wav`, f.size);
+        const box = $('#media-results');
+        box.innerHTML = '';
+        renderResultBox(box, entry);
+        playTone('success');
+        burstMetallic();
+      } catch (e) { showToast('Could not decode audio: ' + e.message); }
+    };
+
+    // Vault & Inspector events
+    $$('#vault-sub-tabs .seg-btn').forEach(btn => {
+      btn.onclick = () => { playTone('tick'); setVaultSub(btn.dataset.vsub); };
+    });
+    $('#run-inspect-btn').onclick = runFileInspector;
+    $('#verify-hash-input').oninput = (e) => {
+      const val = e.target.value.trim().toLowerCase();
+      const st = $('#verify-hash-status');
+      if (!val || !state.lastHash) { st.textContent = ''; return; }
+      if (val === state.lastHash.toLowerCase()) {
+        st.style.color = 'var(--success)';
+        st.textContent = '✓ EXACT SHA-256 MATCH';
+      } else {
+        st.style.color = 'var(--danger)';
+        st.textContent = '✕ HASH MISMATCH';
+      }
+    };
+    $('#zip-bundle-btn').onclick = bundleZip;
+    $('#zip-peek-btn').onclick = peekZip;
+
+    // Pipeline events
+    $('#save-pipe-btn').onclick = () => {
+      const name = $('#pipe-name').value.trim();
+      if (!name) { showToast('Enter a recipe name'); return; }
+      const fmt = $('#pipe-fmt').value;
+      const maxW = Math.max(100, Number($('#pipe-maxw').value) || 1600);
+      const maxKB = Math.max(20, Number($('#pipe-kb').value) || 200);
+      const label = fmt.split('/')[1].toUpperCase();
+      state.pipelines.unshift({
+        id: 'p_' + Date.now(),
+        name, fmt, maxW, maxKB,
+        desc: `${label} · Max ${maxW}px · Strip EXIF · ≤ ${maxKB} KB`
+      });
+      localStorage.setItem('atlas_pipelines', JSON.stringify(state.pipelines));
+      $('#pipe-name').value = '';
+      playTone('success');
+      renderPipelines();
+      showToast('Saved pipeline "' + name + '"');
+    };
+  }
+
+  // =========================================================================
+  // 19. BOOTSTRAP
+  // =========================================================================
+  applyTheme(state.theme);
+  if (isNativeAndroid) setStatus('Android Engine');
+  resizeCanvases();
+  window.addEventListener('resize', resizeCanvases);
+  initOrb();
+  initVernier();
+  initEvents();
+  setTargetFormat('webp');
+  renderPipelines();
+  renderHistory();
+  drawAmbient();
+  drawSparks();
+  drawOrb();
+  playIntro();
+})();
+</script>
+</body>
+</html>
