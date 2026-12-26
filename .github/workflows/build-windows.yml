@@ -1,0 +1,50 @@
+name: Build Atlas Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Sync latest web app if Android folder exists
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "desktop/www" | Out-Null
+          if (Test-Path "app/src/main/assets/www/index.html") {
+            Copy-Item "app/src/main/assets/www/index.html" "desktop/www/index.html" -Force
+          }
+          if (!(Test-Path "desktop/www/index.html")) {
+            Write-Error "Missing desktop/www/index.html"
+            exit 1
+          }
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Build Windows Installer & Portable EXE
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist
+
+      - name: Upload Windows EXE Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Atlas-v1.0.0-Windows-EXE
+          path: |
+            desktop/dist/Atlas-Setup-*.exe
+            desktop/dist/Atlas-Portable-*.exe
+          retention-days: 30
