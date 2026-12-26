@@ -1,0 +1,50 @@
+{
+  "name": "atlas-file-atelier",
+  "version": "1.0.0",
+  "description": "Atlas — Universal File Atelier for Windows",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^32.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.atlas.fileatelier",
+    "productName": "Atlas",
+    "files": [
+      "main.js",
+      "preload.js",
+      "desktop.css",
+      "desktop-inject.js",
+      "www/**/*",
+      "icon.png"
+    ],
+    "win": {
+      "icon": "icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Atlas",
+      "artifactName": "Atlas-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Atlas-Portable-${version}.exe"
+    }
+  }
+}
