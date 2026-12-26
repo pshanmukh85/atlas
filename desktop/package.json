@@ -1,7 +1,9 @@
 {
   "name": "atlas-file-atelier",
   "version": "1.0.0",
-  "description": "Atlas — Universal File Atelier for Windows",
+  "description": "Atlas \u2014 Universal File Atelier for Windows",
+  "author": "Atlas Studio",
+  "license": "MIT",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -20,18 +22,23 @@
       "desktop.css",
       "desktop-inject.js",
       "www/**/*",
+      "icon.ico",
       "icon.png"
     ],
     "win": {
-      "icon": "icon.png",
+      "icon": "icon.ico",
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },

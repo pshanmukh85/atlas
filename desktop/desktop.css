@@ -1,0 +1,123 @@
+/* Native Windows Frameless Titlebar Integration */
+.top-bar {
+  -webkit-app-region: drag;
+  padding: 10px 156px 10px 24px !important;
+  min-height: 48px;
+}
+
+.top-bar button,
+.top-bar .status-pill,
+.top-bar .top-actions {
+  -webkit-app-region: no-drag;
+}
+
+/* Subtle Architectural Scrollbars on PC */
+.workspace-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.workspace-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.workspace-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-hairline);
+  border-radius: 99px;
+}
+
+.workspace-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* Crisp Mouse Hover Polish */
+.primary-btn:hover { opacity: 0.92; }
+.ghost-btn:hover,
+.icon-btn:hover,
+.sample-pill:hover,
+.fmt-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.dock-btn:not(.active):hover {
+  color: var(--text-primary);
+}
+
+/* Widescreen Split Atelier Layout on Laptops & PCs */
+@media (min-width: 860px) {
+  #app-shell {
+    max-width: 1220px !important;
+  }
+
+  .workspace-scroll {
+    display: grid;
+    grid-template-columns: 390px minmax(0, 1fr);
+    column-gap: 22px;
+    row-gap: 0;
+    align-items: start;
+    padding: 18px 28px 112px !important;
+  }
+
+  #tip-bar {
+    grid-column: 1 / -1;
+  }
+
+  #drop-monolith {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  #queue-section {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .panel {
+    grid-column: 2;
+    grid-row: 2 / span 4;
+    padding: 22px !important;
+  }
+
+  .dock-shell {
+    max-width: 580px !important;
+    bottom: 16px !important;
+  }
+
+  .sheet {
+    max-width: 620px !important;
+    margin-bottom: 24px;
+    border-radius: 22px !important;
+    border: 1px solid var(--border-hairline);
+  }
+
+  .sheet-backdrop {
+    align-items: center !important;
+  }
+
+  .sheet-backdrop:not(.open) .sheet {
+    transform: translateY(24px) scale(0.98) !important;
+  }
+
+  .sheet-backdrop.open .sheet {
+    transform: translateY(0) scale(1) !important;
+  }
+}
+
+/* Full-Window Drag Overlay Indicator */
+body.win-drag-active::after {
+  content: 'DROP ANY FILE INTO ATLAS';
+  position: fixed;
+  inset: 16px;
+  z-index: 98;
+  border: 2px dashed var(--accent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--bg-primary) 86%, transparent);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  color: var(--accent);
+  pointer-events: none;
+}
